@@ -12,6 +12,32 @@
     * {
       font-family: 'Poppins', sans-serif;
     }
+
+    /* Custom subtle scrollbar untuk workspace */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Proporsi Kertas A4 di Layar */
+    .a4-canvas {
+      width: 100%;
+      max-width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      background: #ffffff;
+    }
+
     @media print {
       body {
         background: #ffffff !important;
@@ -28,8 +54,9 @@
         margin: 0 auto !important;
         box-shadow: none !important;
         border: none !important;
+        border-radius: 0 !important;
         font-size: 9pt !important;
-        line-height: 1.35 !important;
+        line-height: 1.38 !important;
       }
       .avoid-break {
         break-inside: avoid !important;
@@ -37,43 +64,38 @@
       }
       @page {
         size: A4 portrait;
-        margin: 8mm;
+        margin: 6mm;
       }
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased min-h-screen">
+<body class="bg-slate-100/90 text-slate-800 antialiased min-h-screen selection:bg-blue-900 selection:text-white">
   <div id="app"></div>
 
   <script>
     /**
      * ========================================================================
-     * BIG CUAN x MERCHANT BCA (DESEMBER 2026) - GITHUB PAGES READY
-     * - Logo BIG di menu login maupun di dalam aplikasi otomatis membaca file
-     *   gambar lokal di folder yang sama dengan index.html (mis. ./logo-big.png)
-     * - Fallback otomatis ke daftar nama file umum di folder repo (./logo-big.jpg,
-     *   ./big-logo.png, ./assets/logo-big.png, dll.) atau upload/SVG bawaan
-     * - Form Login Privat (kosong secara default, tanpa hint kredensial)
-     * - Registrasi Akun Baru dengan Password Admin: Bigcuan2026
-     * - Generator Surat Komitmen Non-API (3 Paket) & API (2 Paket)
+     * BIG CUAN x MERCHANT BCA (DESEMBER 2026) - ENTERPRISE UI/UX EDITION
+     * - Logo BIG otomatis membaca file lokal di folder repo (./logo-big.png, dll.)
+     * - Profil Officer BCAinsurance Dinamis (Nama, Jabatan, & Upload Sign PNG)
+     * - Auto-Remove White Background pada foto tanda tangan bila dibutuhkan
+     * - Tanda Tangan Digital Interaktif (Canvas Pad) khusus Partner / Merchant
      * - Nomor Otomatis 001, 002, 003 .../BIG-Cuan/BCAinsurance/XII/2026
-     * - Tanda Tangan Otomatis Teressa Tumion (Marketing Strategy) + Pad Partner
      * - Export Cetak PDF A4 Presisi & Word (.doc) + Dashboard Tracking
      * ========================================================================
      */
 
     const STORAGE_KEYS = {
-      USERS: 'bigcuan_users_v4',
-      SESSION: 'bigcuan_session_v4',
-      BRANDING: 'bigcuan_branding_v4',
-      RECORDS: 'bigcuan_records_v4',
-      COUNTER: 'bigcuan_doc_counter_v4'
+      USERS: 'bigcuan_users_v5',
+      SESSION: 'bigcuan_session_v5',
+      BRANDING: 'bigcuan_branding_v5',
+      OFFICER: 'bigcuan_officer_profile_v5',
+      RECORDS: 'bigcuan_records_v5',
+      COUNTER: 'bigcuan_doc_counter_v5'
     };
 
     const ADMIN_CREATE_PASS = 'Bigcuan2026';
 
-    // Nama file gambar logo BIG yang disimpan satu folder dengan file HTML di GitHub Pages.
-    // Anda bisa mengganti './logo-big.png' sesuai nama file gambar di repo Anda.
     const REPO_BIG_LOGO_CANDIDATES = [
       './logo-big.png',
       './logo-big.jpg',
@@ -84,19 +106,6 @@
       './big.png',
       './assets/logo-big.png'
     ];
-
-    const DEFAULT_SIGNATURE_SVG =
-      'data:image/svg+xml;utf8,' +
-      encodeURIComponent(`
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 120">
-          <path d="M92 20 C65 18, 45 45, 52 72 C58 95, 88 96, 102 74 C115 54, 102 32, 86 38 C70 44, 65 78, 52 104"
-                fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M104 42 L106 86 C106 86, 114 52, 120 52 C126 52, 125 84, 131 84 C137 84, 138 54, 145 54 C152 54, 150 86, 158 84 C166 82, 168 48, 174 48 C180 48, 172 98, 170 108"
-                fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M188 18 L184 96 C184 96, 196 56, 204 56 C210 56, 202 82, 214 78 L234 72"
-                fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      `);
 
     const FALLBACK_BIG_LOGO_SVG =
       'data:image/svg+xml;utf8,' +
@@ -143,6 +152,17 @@
           })
         );
       }
+      if (!localStorage.getItem(STORAGE_KEYS.OFFICER)) {
+        localStorage.setItem(
+          STORAGE_KEYS.OFFICER,
+          JSON.stringify({
+            name: '',
+            role: '',
+            signaturePng: '',
+            signatureLabel: ''
+          })
+        );
+      }
       if (!localStorage.getItem(STORAGE_KEYS.RECORDS)) {
         localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify([]));
       }
@@ -160,8 +180,10 @@
         docDate: '2026-12-01',
         type: 'NON_API',
         selectedPackage: 'PAKET B',
-        bcainsRep: 'Teressa Tumion',
-        bcainsRole: 'Marketing Strategy',
+        bcainsRep: '',
+        bcainsRole: '',
+        bcainsSignature: '',
+        bcainsSignatureLabel: '',
         merchantName: '',
         companyName: '',
         companyAddress: '',
@@ -199,9 +221,30 @@
       state.branding = JSON.parse(localStorage.getItem(STORAGE_KEYS.BRANDING) || '{}');
       state.records = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS) || '[]');
       state.nextSeq = parseInt(localStorage.getItem(STORAGE_KEYS.COUNTER) || '1', 10);
+
+      const savedOfficer = JSON.parse(localStorage.getItem(STORAGE_KEYS.OFFICER) || '{}');
+      if (!state.form.bcainsRep && savedOfficer.name) state.form.bcainsRep = savedOfficer.name;
+      if (!state.form.bcainsRole && savedOfficer.role) state.form.bcainsRole = savedOfficer.role;
+      if (!state.form.bcainsSignature && savedOfficer.signaturePng) {
+        state.form.bcainsSignature = savedOfficer.signaturePng;
+        state.form.bcainsSignatureLabel = savedOfficer.signatureLabel || 'Tersimpan';
+      }
+
       if (!state.form.docNumber || state.form.docNumber.includes('/BIG-Cuan/BCAinsurance/XII/2026')) {
         state.form.docNumber = getDocNumberFromSeq(state.nextSeq);
       }
+    }
+
+    function persistOfficerProfile() {
+      localStorage.setItem(
+        STORAGE_KEYS.OFFICER,
+        JSON.stringify({
+          name: state.form.bcainsRep || '',
+          role: state.form.bcainsRole || '',
+          signaturePng: state.form.bcainsSignature || '',
+          signatureLabel: state.form.bcainsSignatureLabel || ''
+        })
+      );
     }
 
     // Mendeteksi otomatis file logo di folder repo yang sama dengan file HTML (GitHub Pages)
@@ -279,8 +322,67 @@
       });
     }
 
+    // Menghilangkan latar belakang putih jika foto tanda tangan belum transparan
+    function makeWhiteBackgroundTransparent(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imgData.data;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            if (r > 225 && g > 225 && b > 225) {
+              data[i + 3] = 0;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
     // ========================================================================
-    // AUTHENTICATION HANDLERS (LOGIN PRIVAT KOSONG DEFAULT + REGISTER ADMIN)
+    // OFFICER BCAINSURANCE SIGNATURE UPLOAD HANDLERS
+    // ========================================================================
+    async function handleOfficerSignatureUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const base64 = await fileToBase64(file);
+      state.form.bcainsSignature = base64;
+      state.form.bcainsSignatureLabel = file.name;
+      persistOfficerProfile();
+      renderApp();
+      showToast(`Tanda tangan "${file.name}" berhasil dimuat.`);
+    }
+
+    async function cleanOfficerSignatureBackground() {
+      if (!state.form.bcainsSignature) return;
+      const cleaned = await makeWhiteBackgroundTransparent(state.form.bcainsSignature);
+      state.form.bcainsSignature = cleaned;
+      persistOfficerProfile();
+      renderApp();
+      showToast('Latar belakang putih tanda tangan berhasil dibuat transparan.');
+    }
+
+    function clearOfficerSignature() {
+      state.form.bcainsSignature = '';
+      state.form.bcainsSignatureLabel = '';
+      persistOfficerProfile();
+      renderApp();
+      showToast('File tanda tangan officer dihapus.');
+    }
+
+    // ========================================================================
+    // AUTHENTICATION HANDLERS
     // ========================================================================
     function onLoginSubmit(e) {
       e.preventDefault();
@@ -416,7 +518,7 @@
     }
 
     // ========================================================================
-    // SIGNATURE PAD & COMMITMENT GENERATION
+    // PARTNER DIGITAL SIGNATURE PAD & COMMITMENT GENERATION
     // ========================================================================
     let sigCanvas = null;
     let sigCtx = null;
@@ -472,6 +574,7 @@
         if (!isDrawing) return;
         isDrawing = false;
         state.form.partnerSignature = sigCanvas.toDataURL('image/png');
+        updateLivePreviewOnly();
       };
 
       sigCanvas.onmousedown = startDraw;
@@ -487,20 +590,31 @@
       if (sigCanvas && sigCtx) {
         sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
       }
-      showToast('Tanda tangan partner dibersihkan.');
+      updateLivePreviewOnly();
+      showToast('Tanda tangan digital partner dibersihkan.');
+    }
+
+    function updateLivePreviewOnly() {
+      const previewContainer = document.getElementById('liveDocPreviewWrapper');
+      if (previewContainer) {
+        previewContainer.innerHTML = renderCommitmentDocumentPreview();
+      }
     }
 
     function syncFormField(field, value) {
       state.form[field] = value;
+
+      if (field === 'bcainsRep' || field === 'bcainsRole') {
+        persistOfficerProfile();
+      }
+
       if (field === 'type') {
-        if (value === 'NON_API') {
-          state.form.selectedPackage = 'PAKET B';
-        } else {
-          state.form.selectedPackage = 'API_5JT';
-        }
+        state.form.selectedPackage = value === 'NON_API' ? 'PAKET B' : 'API_5JT';
         renderApp();
       } else if (field === 'selectedPackage') {
         renderApp();
+      } else {
+        updateLivePreviewOnly();
       }
     }
 
@@ -526,9 +640,6 @@
         showToast('Lengkapi Nama Merchant dan Nama Perusahaan terlebih dahulu.');
         return;
       }
-      if (!state.form.partnerSignature && sigCanvas) {
-        state.form.partnerSignature = sigCanvas.toDataURL('image/png');
-      }
 
       const metrics = getPackageMetrics();
       const currentSeq = parseInt(localStorage.getItem(STORAGE_KEYS.COUNTER) || '1', 10);
@@ -550,9 +661,10 @@
         repRole: state.form.repRole.trim(),
         contact: state.form.contact.trim(),
         alias: state.form.alias.trim() || state.form.merchantName.trim(),
-        bcainsRep: state.form.bcainsRep || 'Teressa Tumion',
-        bcainsRole: state.form.bcainsRole || 'Marketing Strategy',
-        partnerSignature: state.form.partnerSignature,
+        bcainsRep: state.form.bcainsRep.trim(),
+        bcainsRole: state.form.bcainsRole.trim(),
+        bcainsSignature: state.form.bcainsSignature || '',
+        partnerSignature: state.form.partnerSignature || '',
         status: 'Ditandatangani',
         createdAt: new Date().toLocaleString('id-ID')
       };
@@ -567,6 +679,7 @@
       state.records = existing;
       state.nextSeq = nextSeq;
 
+      // Reset data partner untuk merchant berikutnya, namun pertahankan profil Officer BCAinsurance
       state.form = {
         ...state.form,
         docNumber: getDocNumberFromSeq(nextSeq),
@@ -592,8 +705,10 @@
         docDate: found.docDate,
         type: found.type,
         selectedPackage: found.selectedPackage,
-        bcainsRep: found.bcainsRep || 'Teressa Tumion',
-        bcainsRole: found.bcainsRole || 'Marketing Strategy',
+        bcainsRep: found.bcainsRep || '',
+        bcainsRole: found.bcainsRole || '',
+        bcainsSignature: found.bcainsSignature || '',
+        bcainsSignatureLabel: found.bcainsSignature ? 'Arsip TTD Officer' : '',
         merchantName: found.merchantName,
         companyName: found.companyName,
         companyAddress: found.companyAddress,
@@ -646,68 +761,70 @@
     // ========================================================================
     function renderAuthScreen() {
       return `
-        <div class="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 flex items-center justify-center p-4">
-          <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-blue-100">
-            <div class="bg-gradient-to-r from-blue-900 to-blue-700 px-6 py-6 text-center text-white">
-              <div class="flex justify-center mb-3">
-                ${renderBigBrandMark('h-14 w-auto rounded-xl bg-white/95 p-1.5 shadow')}
+        <div class="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 flex items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80">
+            <div class="bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 px-6 py-7 text-center text-white relative">
+              <div class="flex justify-center mb-3.5">
+                <div class="bg-white rounded-2xl p-2 shadow-lg ring-4 ring-white/10">
+                  ${renderBigBrandMark('h-12 w-auto')}
+                </div>
               </div>
               <h1 class="text-xl font-extrabold tracking-tight">BIG Cuan x Merchant BCA</h1>
-              <p class="text-xs text-blue-100 mt-1">Event & Partnership Commitment Portal • Desember 2026</p>
+              <p class="text-xs text-blue-200 mt-1 font-medium">Partnership &amp; Commitment Generator • Desember 2026</p>
             </div>
 
-            <div class="grid grid-cols-2 bg-slate-100 p-1 m-4 rounded-xl">
+            <div class="grid grid-cols-2 bg-slate-100 p-1.5 mx-6 mt-5 rounded-xl border border-slate-200/70">
               <button type="button" onclick="state.authTab='login'; state.loginError=''; renderApp();"
-                class="py-2 text-xs font-bold rounded-lg transition ${state.authTab === 'login' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                class="py-2 text-xs font-bold rounded-lg transition-all ${state.authTab === 'login' ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">
                 Sign In
               </button>
               <button type="button" onclick="state.authTab='register'; state.registerError=''; state.registerSuccess=''; renderApp();"
-                class="py-2 text-xs font-bold rounded-lg transition ${state.authTab === 'register' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                class="py-2 text-xs font-bold rounded-lg transition-all ${state.authTab === 'register' ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">
                 Buat Akun Baru
               </button>
             </div>
 
-            <div class="px-6 pb-7">
+            <div class="px-6 py-6">
               ${
                 state.authTab === 'login'
                   ? `
                     <form onsubmit="onLoginSubmit(event)" autocomplete="off" class="space-y-4">
                       <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Username</label>
                         <input id="privLoginUser" type="text" name="username" value="" autocomplete="off" required
-                          class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-blue-700 transition" />
                       </div>
                       <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
                         <input id="privLoginPass" type="password" name="password" value="" autocomplete="new-password" required
-                          class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-blue-700 transition" />
                       </div>
-                      ${state.loginError ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">${state.loginError}</div>` : ''}
-                      <button type="submit" class="w-full py-2.5 px-4 bg-blue-800 hover:bg-blue-900 text-white text-sm font-bold rounded-xl shadow transition">
-                        Masuk ke Aplikasi
+                      ${state.loginError ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">${state.loginError}</div>` : ''}
+                      <button type="submit" class="w-full py-3 px-4 bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
+                        Masuk ke Portal
                       </button>
                     </form>
                   `
                   : `
                     <form onsubmit="onRegisterSubmit(event)" autocomplete="off" class="space-y-3.5">
                       <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Username Baru</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Username Baru</label>
                         <input id="regUsername" type="text" value="" autocomplete="off" required
-                          class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 transition" />
                       </div>
                       <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password Baru</label>
                         <input id="regPassword" type="password" value="" autocomplete="new-password" required
-                          class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 transition" />
                       </div>
                       <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password Admin</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password Admin</label>
                         <input id="regAdminPass" type="password" value="" autocomplete="new-password" required
-                          class="w-full px-3.5 py-2 text-sm border border-amber-300 bg-amber-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                          class="w-full px-3.5 py-2.5 text-sm border border-amber-300 bg-amber-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition" />
                       </div>
-                      ${state.registerError ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">${state.registerError}</div>` : ''}
-                      ${state.registerSuccess ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium">${state.registerSuccess}</div>` : ''}
-                      <button type="submit" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow transition">
+                      ${state.registerError ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">${state.registerError}</div>` : ''}
+                      ${state.registerSuccess ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold">${state.registerSuccess}</div>` : ''}
+                      <button type="submit" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-md transition-all">
                         Buat Akun User
                       </button>
                     </form>
@@ -723,30 +840,32 @@
       return `
         <div class="space-y-6">
           <!-- Hero Banner Program BIG Cuan -->
-          <div class="rounded-2xl bg-gradient-to-r from-blue-950 via-blue-800 to-blue-600 text-white p-6 md:p-8 shadow-lg">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <div class="flex items-center gap-3 mb-3">
-                  ${renderBigBrandMark('h-11 w-auto rounded-lg bg-white/95 p-1 shadow')}
-                  <span class="px-3 py-1 rounded-full bg-amber-400 text-blue-950 text-xs font-extrabold uppercase tracking-wide">
+          <div class="rounded-3xl bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 text-white p-6 md:p-8 shadow-lg border border-blue-800">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-3">
+                  <div class="bg-white rounded-xl p-1.5 shadow-sm">
+                    ${renderBigBrandMark('h-10 w-auto')}
+                  </div>
+                  <span class="px-3.5 py-1 rounded-full bg-amber-400 text-blue-950 text-xs font-extrabold uppercase tracking-wider shadow-sm">
                     Program Event Desember 2026
                   </span>
                 </div>
-                <h2 class="text-2xl md:text-3xl font-extrabold leading-tight">
+                <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight pt-1">
                   Program BIG Cuan Merchant BCA
                 </h2>
-                <p class="text-sm text-blue-100 mt-1.5 italic font-medium">
+                <p class="text-sm text-blue-100 italic font-medium">
                   "Transaksi Jalan Terus, Cuan Ngalir Terus!"
                 </p>
               </div>
-              <div class="flex flex-wrap gap-2.5">
+              <div class="flex flex-wrap gap-3">
                 <button type="button" onclick="state.activeTab='komitmen'; renderApp();"
-                  class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 text-xs font-extrabold shadow transition">
-                  + Buat Surat Komitmen
+                  class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 text-xs font-extrabold shadow-md transition-all flex items-center gap-2">
+                  <span>+ Buat Surat Komitmen</span>
                 </button>
                 <button type="button" onclick="state.activeTab='header'; renderApp();"
-                  class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold border border-white/25 transition">
-                  Atur Logo BIG & Kop
+                  class="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/25 transition-all">
+                  Setting Logo &amp; Kop
                 </button>
               </div>
             </div>
@@ -755,95 +874,102 @@
           <!-- Infografis Paket 1 & Paket 2 -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Paket 1 Non-API -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div class="bg-blue-700 text-white px-6 py-4">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-200">Jalur Non-API</span>
-                <h3 class="text-xl font-extrabold italic">Paket 1</h3>
-                <p class="text-xs text-blue-100 mt-0.5">PKS Kerjasama BIG Cuan Non API (APOS / E-Retail)</p>
-              </div>
-              <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
+              <div class="bg-blue-800 text-white px-6 py-4 flex items-center justify-between">
                 <div>
-                  <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-center">
-                    <p class="text-xs font-bold text-blue-900">5 PKS tercepat · Hadiah Special up to</p>
+                  <span class="text-[10px] font-bold uppercase tracking-widest text-blue-200">Jalur Non-API</span>
+                  <h3 class="text-xl font-extrabold italic leading-tight">Paket 1</h3>
+                  <p class="text-xs text-blue-100 mt-0.5">PKS Kerjasama BIG Cuan Non API (APOS / E-Retail)</p>
+                </div>
+                <span class="px-3 py-1 rounded-lg bg-blue-950/50 text-xs font-bold border border-blue-400/30">3 Opsi Paket</span>
+              </div>
+              <div class="p-6 flex-1 flex flex-col justify-between space-y-5">
+                <div>
+                  <div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-center">
+                    <p class="text-xs font-bold text-blue-950">5 PKS tercepat • Hadiah Special up to</p>
                     <p class="text-3xl font-extrabold text-blue-800 my-1">Rp15 Juta</p>
                     <p class="text-[11px] text-slate-600">periode 1 bulan setelah acara sign PKS (TC berlaku)</p>
                   </div>
-                  <ul class="mt-4 space-y-2.5 text-xs text-slate-700">
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Benefit Special Revenue Sharing</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Promotion Starter Pack</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Free Training & Pendampingan Transaksi</strong> dengan APOS</span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Cuan Tambahan Per Semester</strong></span></li>
+                  <ul class="mt-5 space-y-2.5 text-xs text-slate-700">
+                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Benefit Special Revenue Sharing</strong></span></li>
+                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Promotion Starter Pack</strong></span></li>
+                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Free Training &amp; Pendampingan Transaksi</strong> dengan APOS</span></li>
+                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Cuan Tambahan Per Semester</strong></span></li>
                   </ul>
                 </div>
                 <button type="button" onclick="state.form.type='NON_API'; state.form.selectedPackage='PAKET B'; state.activeTab='komitmen'; renderApp();"
-                  class="w-full py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold border border-blue-200 transition">
-                  Pilih Komitmen Non-API (3 Paket) →
+                  class="w-full py-3 rounded-xl bg-blue-50 hover:bg-blue-800 text-blue-900 hover:text-white text-xs font-bold border border-blue-200 transition-all">
+                  Pilih Komitmen Non-API (Paket A / B / C) →
                 </button>
               </div>
             </div>
 
             <!-- Paket 2 API -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div class="bg-amber-400 text-blue-950 px-6 py-4">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-900/80">Jalur Integrasi Sistem</span>
-                <h3 class="text-xl font-extrabold italic">Paket 2</h3>
-                <p class="text-xs text-blue-950/90 mt-0.5">PKS Kerjasama BIG Cuan dengan Integrasi API Order</p>
-              </div>
-              <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
+              <div class="bg-amber-400 text-blue-950 px-6 py-4 flex items-center justify-between">
                 <div>
-                  <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-center">
-                    <p class="text-xs font-bold text-blue-950">5 PKS tercepat · Hadiah Special up to</p>
-                    <p class="text-3xl font-extrabold text-blue-900 my-1">Rp10 Juta</p>
+                  <span class="text-[10px] font-bold uppercase tracking-widest text-blue-950/75">Jalur Integrasi Sistem</span>
+                  <h3 class="text-xl font-extrabold italic leading-tight">Paket 2</h3>
+                  <p class="text-xs text-blue-950/90 mt-0.5">PKS Kerjasama BIG Cuan dengan Integrasi API Order</p>
+                </div>
+                <span class="px-3 py-1 rounded-lg bg-blue-950 text-white text-xs font-bold">2 Opsi Paket</span>
+              </div>
+              <div class="p-6 flex-1 flex flex-col justify-between space-y-5">
+                <div>
+                  <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 text-center">
+                    <p class="text-xs font-bold text-blue-950">5 PKS tercepat • Hadiah Special up to</p>
+                    <p class="text-3xl font-extrabold text-blue-950 my-1">Rp10 Juta</p>
                     <p class="text-[11px] text-slate-600">periode 1 bulan setelah acara sign PKS (TC berlaku)</p>
                   </div>
-                  <ul class="mt-4 space-y-2.5 text-xs text-slate-700">
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Benefit Special Revenue Sharing</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Special Program Launching</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Skema White Label</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Promo Product</strong> (podcast with BCAins)</span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Collaboration Program</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Program Sales</strong></span></li>
-                    <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">✓</span><span><strong>Cuan Tambahan Per Semester</strong></span></li>
+                  <ul class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Special Revenue Sharing</strong></span></li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Special Program Launching</strong></span></li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Skema White Label</strong></span></li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Promo Product</strong> (Podcast)</span></li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Collaboration Program</strong></span></li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-600 font-extrabold">✓</span><span><strong>Program Sales &amp; Cuan Semester</strong></span></li>
                   </ul>
                 </div>
                 <button type="button" onclick="state.form.type='API'; state.form.selectedPackage='API_5JT'; state.activeTab='komitmen'; renderApp();"
-                  class="w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-blue-950 text-xs font-bold border border-amber-300 transition">
-                  Pilih Komitmen API Order (2 Paket) →
+                  class="w-full py-3 rounded-xl bg-amber-50 hover:bg-amber-400 text-blue-950 text-xs font-bold border border-amber-300 transition-all">
+                  Pilih Komitmen API Order (Rp5 Jt / Rp10 Jt) →
                 </button>
               </div>
             </div>
           </div>
 
           <!-- Infografis Tambahan: Beli Polis Individu via BIG -->
-          <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-2xl p-6 shadow-sm">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
-              <div class="flex items-center gap-2.5">
-                ${renderBigBrandMark('h-9 w-auto rounded bg-white/95 p-1')}
+          <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white rounded-3xl p-6 md:p-7 shadow-md border border-blue-900">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+              <div class="flex items-center gap-3">
+                <div class="bg-white rounded-xl p-1">
+                  ${renderBigBrandMark('h-9 w-auto')}
+                </div>
                 <div>
-                  <h3 class="text-base font-extrabold">Beli Polis Individu via BIG & Raih Hadiahnya!</h3>
-                  <p class="text-[11px] text-blue-200">Mobil / Property / Dll • Download & Dapatkan Souvenir Eksklusif</p>
+                  <h3 class="text-base font-extrabold">Beli Polis Individu via BIG &amp; Raih Hadiahnya!</h3>
+                  <p class="text-[11px] text-blue-200">Mobil / Property / Dll • Download &amp; Dapatkan Souvenir Eksklusif</p>
                 </div>
               </div>
-              <span class="text-[11px] px-3 py-1 rounded-full bg-white/15 font-medium">BCAinsurance Berizin & Diawasi OJK • HaloBCA 1500888</span>
+              <span class="text-[11px] px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 font-medium">BCAinsurance Berizin &amp; Diawasi OJK • HaloBCA 1500888</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div class="bg-amber-400 text-blue-950 rounded-xl p-4">
-                <p class="text-[11px] font-bold uppercase">Min. Pembelian Premi</p>
+              <div class="bg-amber-400 text-blue-950 rounded-2xl p-4 shadow-sm">
+                <p class="text-[11px] font-bold uppercase tracking-wide">Min. Pembelian Premi</p>
                 <p class="text-2xl font-extrabold mt-0.5">Rp10 Juta</p>
                 <p class="text-xs font-semibold mt-2">Dapatkan <strong>Annual Travel Insurance</strong> untuk 1 Tahun.</p>
-                <span class="inline-block mt-2 px-2.5 py-0.5 rounded bg-blue-950 text-white text-[10px] font-semibold">Mobil / property / dll</span>
+                <span class="inline-block mt-2.5 px-2.5 py-0.5 rounded-md bg-blue-950 text-white text-[10px] font-semibold">Mobil / property / dll</span>
               </div>
-              <div class="bg-white text-slate-800 rounded-xl p-4">
-                <p class="text-[11px] font-bold text-blue-700 uppercase">Min. Pembelian Premi</p>
+              <div class="bg-white text-slate-800 rounded-2xl p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-blue-800 uppercase tracking-wide">Min. Pembelian Premi</p>
                 <p class="text-2xl font-extrabold text-blue-950 mt-0.5">Rp500 Ribu</p>
                 <p class="text-xs font-bold text-slate-900 mt-2">Bantal Leher BIG</p>
-                <p class="text-[11px] text-slate-500 mt-1">Pembelian di tempat</p>
+                <p class="text-[11px] text-slate-500 mt-1">Pembelian langsung di tempat</p>
               </div>
-              <div class="bg-white text-slate-800 rounded-xl p-4">
-                <p class="text-[11px] font-bold text-blue-700 uppercase">Min. Pembelian Premi</p>
+              <div class="bg-white text-slate-800 rounded-2xl p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-blue-800 uppercase tracking-wide">Min. Pembelian Premi</p>
                 <p class="text-2xl font-extrabold text-blue-950 mt-0.5">Rp5 Juta</p>
                 <p class="text-xs font-bold text-slate-900 mt-2">Souvenir belanja MAP Rp500.000</p>
-                <span class="inline-block mt-2 px-2.5 py-0.5 rounded bg-blue-50 text-blue-800 text-[10px] font-semibold">Mobil / property / dll</span>
+                <span class="inline-block mt-2.5 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-900 text-[10px] font-semibold">Mobil / property / dll</span>
               </div>
             </div>
           </div>
@@ -857,55 +983,57 @@
       const detectedPath = state.branding.detectedRepoLogo || '';
 
       return `
-        <div class="space-y-6">
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 class="text-lg font-extrabold text-slate-900">Pengaturan File Logo Repo (GitHub Pages) & Kop Surat</h2>
-            <p class="text-xs text-slate-500 mt-1">
-              Simpan file gambar logo BIG di folder yang sama dengan file HTML di repositori GitHub Pages Anda (misalnya <code class="bg-slate-100 px-1.5 py-0.5 rounded text-blue-900 font-semibold">./logo-big.png</code>). Menu login maupun seluruh halaman aplikasi akan otomatis membacanya.
-            </p>
+        <div class="max-w-4xl mx-auto space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-7 shadow-sm">
+            <div class="border-b border-slate-100 pb-4">
+              <h2 class="text-lg font-extrabold text-slate-900">Pengaturan Logo Repo &amp; Kop Surat</h2>
+              <p class="text-xs text-slate-500 mt-1">
+                Simpan file logo BIG di folder yang sama dengan <code class="bg-slate-100 px-1.5 py-0.5 rounded text-blue-900 font-semibold">index.html</code> pada repositori GitHub Pages agar terbaca otomatis.
+              </p>
+            </div>
 
             <!-- Konfigurasi File Logo di Folder Repo GitHub -->
-            <div class="mt-6 p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-4">
-              <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="mt-5 p-5 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h3 class="text-sm font-bold text-blue-950">1. File Logo BIG di Folder Repositori (GitHub Pages)</h3>
-                  <p class="text-xs text-slate-600 mt-0.5">
-                    Status deteksi repo:
+                  <h3 class="text-sm font-bold text-blue-950">1. File Logo Utama BIG (Repositori GitHub Pages)</h3>
+                  <p class="text-xs text-slate-600 mt-1">
+                    Status deteksi:
                     ${
                       state.branding.customBigLogoUpload
                         ? `<span class="font-bold text-amber-800">Override Upload Lokal (${state.branding.customBigLogoLabel})</span>`
                         : detectedPath
-                          ? `<span class="font-bold text-emerald-700">Terbaca dari repo (${detectedPath})</span>`
-                          : `<span class="font-semibold text-slate-600">Menunggu file ${repoPath} di folder repo (pakai fallback bila belum ada)</span>`
+                          ? `<span class="font-bold text-emerald-700">Aktif dari repo (${detectedPath})</span>`
+                          : `<span class="font-semibold text-slate-600">Menunggu file ${repoPath} (menggunakan fallback standar)</span>`
                     }
                   </p>
                 </div>
-                <div class="flex items-center gap-3">
-                  ${renderBigBrandMark('h-12 w-auto rounded-lg border border-blue-200 bg-white p-1')}
+                <div class="bg-white rounded-xl border border-blue-200 p-2 shadow-xs self-start">
+                  ${renderBigBrandMark('h-12 w-auto')}
                 </div>
               </div>
 
               <div class="flex flex-col sm:flex-row gap-2.5">
                 <input id="repoLogoPathInput" type="text" value="${repoPath}" placeholder="./logo-big.png"
-                  class="flex-1 px-3.5 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                  class="flex-1 px-3.5 py-2.5 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-700 focus:outline-none" />
                 <button type="button" onclick="saveRepoLogoPath(document.getElementById('repoLogoPathInput').value)"
-                  class="px-4 py-2 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold transition">
-                  Simpan &amp; Cek File Repo
+                  class="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold transition">
+                  Simpan &amp; Cek File
                 </button>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-blue-200/70">
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-blue-200/60">
                 <span class="text-[11px] text-slate-600">
-                  Opsional: upload gambar darurat jika ingin menimpa sementara di browser ini saja.
+                  Opsional: unggah gambar lokal jika ingin menimpa logo pada browser ini saja.
                 </span>
                 <div class="flex items-center gap-2">
-                  <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-300 transition">
-                    Upload Lokal
+                  <label class="cursor-pointer px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-300 transition">
+                    Upload Override
                     <input type="file" accept="image/*" onchange="handleBigLogoUpload(event)" class="hidden" />
                   </label>
                   ${
                     state.branding.customBigLogoUpload
-                      ? `<button type="button" onclick="resetBigLogoToRepoFile()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold transition">Pakai File Repo</button>`
+                      ? `<button type="button" onclick="resetBigLogoToRepoFile()" class="px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold transition">Gunakan File Repo</button>`
                       : ''
                   }
                 </div>
@@ -914,41 +1042,41 @@
 
             <!-- Header Kiri & Kanan Dokumen -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
-              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-800">2. Logo Header Kiri (Kop Surat)</span>
+                  <span class="text-xs font-bold text-slate-800">2. Logo Kop Surat Kiri</span>
                   ${state.branding.headerLeftLogo ? `<button type="button" onclick="clearHeaderLogo('left')" class="text-xs text-red-600 hover:underline font-semibold">Hapus</button>` : ''}
                 </div>
-                <div class="h-20 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center p-2">
-                  ${state.branding.headerLeftLogo ? `<img src="${state.branding.headerLeftLogo}" style="height:${hPx}px" class="w-auto object-contain" alt="Header Kiri" />` : `<span class="text-xs text-slate-400">Otomatis pakai Logo BIG (${repoPath}) bila kosong</span>`}
+                <div class="h-24 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center p-3">
+                  ${state.branding.headerLeftLogo ? `<img src="${state.branding.headerLeftLogo}" style="height:${hPx}px" class="w-auto object-contain" alt="Header Kiri" />` : `<span class="text-[11px] text-slate-400 text-center">Default: otomatis memakai Logo BIG</span>`}
                 </div>
-                <label class="block text-center cursor-pointer py-2 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition">
-                  Pilih Gambar Logo Kiri
+                <label class="block text-center cursor-pointer py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition">
+                  Upload Logo Kop Kiri
                   <input type="file" accept="image/*" onchange="handleHeaderLogoUpload('left', event)" class="hidden" />
                 </label>
               </div>
 
-              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-800">3. Logo Header Kanan (Kop Surat)</span>
+                  <span class="text-xs font-bold text-slate-800">3. Logo Kop Surat Kanan (BCAinsurance)</span>
                   ${state.branding.headerRightLogo ? `<button type="button" onclick="clearHeaderLogo('right')" class="text-xs text-red-600 hover:underline font-semibold">Hapus</button>` : ''}
                 </div>
-                <div class="h-20 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center p-2">
-                  ${state.branding.headerRightLogo ? `<img src="${state.branding.headerRightLogo}" style="height:${hPx}px" class="w-auto object-contain" alt="Header Kanan" />` : `<span class="text-xs text-slate-400">Belum ada logo kanan</span>`}
+                <div class="h-24 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center p-3">
+                  ${state.branding.headerRightLogo ? `<img src="${state.branding.headerRightLogo}" style="height:${hPx}px" class="w-auto object-contain" alt="Header Kanan" />` : `<span class="text-[11px] text-slate-400 text-center">Opsional: upload logo BCAinsurance</span>`}
                 </div>
-                <label class="block text-center cursor-pointer py-2 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition">
-                  Pilih Gambar Logo Kanan
+                <label class="block text-center cursor-pointer py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition">
+                  Upload Logo Kop Kanan
                   <input type="file" accept="image/*" onchange="handleHeaderLogoUpload('right', event)" class="hidden" />
                 </label>
               </div>
             </div>
 
             <!-- Pengaturan Tinggi Logo -->
-            <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <label class="text-xs font-bold text-slate-700">
-                Tinggi Logo Kop Surat: <span class="text-blue-800">${hPx} px</span>
+                Proporsi Tinggi Logo Kop Surat: <span class="text-blue-900 font-extrabold">${hPx} px</span>
               </label>
-              <input type="range" min="28" max="72" value="${hPx}" oninput="updateLogoHeight(this.value)" class="w-full sm:w-64 accent-blue-800" />
+              <input type="range" min="28" max="68" value="${hPx}" oninput="updateLogoHeight(this.value)" class="w-full sm:w-64 accent-blue-900" />
             </div>
           </div>
         </div>
@@ -968,29 +1096,29 @@
 
       const paketTableHtml = isNonApi
         ? `
-          <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin:6px 0;" class="avoid-break">
+          <table style="width:100%;border-collapse:collapse;font-size:8.4pt;margin:7px 0;" class="avoid-break">
             <thead>
               <tr style="background:#0f3d7a;color:#ffffff;">
-                <th style="border:1px solid #94a3b8;padding:5px 6px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET A')} PAKET A</th>
-                <th style="border:1px solid #94a3b8;padding:5px 6px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET B')} PAKET B</th>
-                <th style="border:1px solid #94a3b8;padding:5px 6px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET C')} PAKET C</th>
+                <th style="border:1px solid #94a3b8;padding:5px 7px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET A')} PAKET A</th>
+                <th style="border:1px solid #94a3b8;padding:5px 7px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET B')} PAKET B</th>
+                <th style="border:1px solid #94a3b8;padding:5px 7px;text-align:left;width:33.33%;">${checkBox(f.selectedPackage === 'PAKET C')} PAKET C</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Target <strong>4 Transaksi/hari</strong></div>
                   <div>Premi / hari: <strong>Rp200.000</strong></div>
                   <div>Premi / bulan (30h): <strong>Rp6.000.000</strong></div>
                   <div>Premi / tahun: <strong>Rp72.000.000</strong></div>
                 </td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Target <strong>6 Transaksi/hari</strong></div>
                   <div>Premi / hari: <strong>Rp300.000</strong></div>
                   <div>Premi / bulan (30h): <strong>Rp9.000.000</strong></div>
                   <div>Premi / tahun: <strong>Rp108.000.000</strong></div>
                 </td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Target <strong>10 Transaksi/hari</strong></div>
                   <div>Premi / hari: <strong>Rp500.000</strong></div>
                   <div>Premi / bulan (30h): <strong>Rp15.000.000</strong></div>
@@ -998,24 +1126,24 @@
                 </td>
               </tr>
               <tr style="background:#f8fafc;">
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Cuan / Komisi: <strong>25%</strong></div>
                   <div>Reward Awal: <strong>IDR 5.000.000</strong></div>
                   <div>Cuan Tambahan: <strong>5%</strong> (target 100%/thn)</div>
                 </td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Cuan / Komisi: <strong>25%</strong></div>
                   <div>Reward Awal: <strong>IDR 8.000.000</strong></div>
                   <div>Cuan Tambahan: <strong>5%</strong> (target 100%/thn)</div>
                 </td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;">
+                <td style="border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top;">
                   <div>Cuan / Komisi: <strong>25%</strong></div>
                   <div>Reward Awal: <strong>IDR 15.000.000</strong></div>
                   <div>Cuan Tambahan: <strong>5%</strong> (target 100%/thn)</div>
                 </td>
               </tr>
               <tr>
-                <td colspan="3" style="border:1px solid #cbd5e1;padding:4px 6px;background:#fffbeb;font-size:8pt;">
+                <td colspan="3" style="border:1px solid #cbd5e1;padding:4px 7px;background:#fffbeb;font-size:7.9pt;">
                   <strong>Catatan:</strong> Besaran Reward Awal dicairkan dalam bentuk Gadget / hadiah sesuai S&amp;K program &amp; PKS yang berlaku.
                 </td>
               </tr>
@@ -1023,7 +1151,7 @@
           </table>
         `
         : `
-          <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin:6px 0;" class="avoid-break">
+          <table style="width:100%;border-collapse:collapse;font-size:8.4pt;margin:7px 0;" class="avoid-break">
             <thead>
               <tr style="background:#0f3d7a;color:#ffffff;">
                 <th style="border:1px solid #94a3b8;padding:6px 8px;text-align:left;width:50%;">
@@ -1060,7 +1188,7 @@
                 </td>
               </tr>
               <tr>
-                <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 8px;background:#fffbeb;font-size:8pt;">
+                <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 8px;background:#fffbeb;font-size:7.9pt;">
                   <strong>Catatan:</strong> Mencakup benefit integrasi API Order, White Label, Special Program Launching, dan pencairan insentif sesuai S&amp;K &amp; PKS final.
                 </td>
               </tr>
@@ -1076,54 +1204,56 @@
         ? 'BCAinsurance akan memberikan pelatihan, materi promosi, serta pendampingan transaksi APOS.'
         : 'BCAinsurance akan memberikan dukungan integrasi API Order, materi promosi/launching program, serta kolaborasi pemasaran sesuai paket.';
 
-      const partnerNameDisplay = f.repName || '...................................................';
-      const aliasDisplay = f.alias || f.merchantName || 'PIHAK KEDUA';
+      const bcainsNameDisplay = f.bcainsRep.trim() || '...................................................';
+      const bcainsRoleDisplay = f.bcainsRole.trim() || 'Perwakilan BCAinsurance';
+      const partnerNameDisplay = f.repName.trim() || '...................................................';
+      const aliasDisplay = f.alias.trim() || f.merchantName.trim() || 'PIHAK KEDUA';
 
       return `
-        <div id="printableCommitmentDoc" class="print-sheet bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <div id="printableCommitmentDoc" class="print-sheet a4-canvas text-slate-900 rounded-2xl border border-slate-200/90 shadow-lg p-7 md:p-9">
           <!-- Kop Surat Kiri & Kanan -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:2px solid #0f3d7a;margin-bottom:10px;" class="avoid-break">
-            <div style="min-width:80px;display:flex;align-items:center;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:2.5px solid #0f3d7a;margin-bottom:10px;" class="avoid-break">
+            <div style="min-width:85px;display:flex;align-items:center;">
               <img src="${leftImg}" alt="Logo Kiri" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${FALLBACK_BIG_LOGO_SVG}';}" style="height:${hPx}px;width:auto;object-fit:contain;" />
             </div>
             <div style="text-align:center;flex:1;">
-              <div style="font-size:11.5pt;font-weight:800;color:#0f3d7a;letter-spacing:0.4px;">
+              <div style="font-size:11.5pt;font-weight:800;color:#0f3d7a;letter-spacing:0.3px;">
                 SURAT KESEPAKATAN KOMITMEN TARGET (PRA-PKS)
               </div>
-              <div style="font-size:9.5pt;font-weight:700;color:#1e293b;">
+              <div style="font-size:9.3pt;font-weight:700;color:#1e293b;">
                 Program BIG Cuan x Merchant BCA 2026 (${isNonApi ? 'Jalur Non-API' : 'Jalur Integrasi API'})
               </div>
-              <div style="font-size:8.5pt;color:#475569;margin-top:2px;">
+              <div style="font-size:8.4pt;color:#475569;margin-top:2px;">
                 Nomor: <strong>${f.docNumber || '001/BIG-Cuan/BCAinsurance/XII/2026'}</strong>
               </div>
             </div>
-            <div style="min-width:80px;display:flex;align-items:center;justify-content:flex-end;">
-              ${rightImg ? `<img src="${rightImg}" alt="Logo Kanan" style="height:${hPx}px;width:auto;object-fit:contain;" />` : `<span style="font-size:7.5pt;color:#94a3b8;">Header Kanan</span>`}
+            <div style="min-width:85px;display:flex;align-items:center;justify-content:flex-end;">
+              ${rightImg ? `<img src="${rightImg}" alt="Logo Kanan" style="height:${hPx}px;width:auto;object-fit:contain;" />` : `<span style="font-size:7pt;color:#cbd5e1;">&nbsp;</span>`}
             </div>
           </div>
 
-          <p style="font-size:8.5pt;margin:4px 0 6px;">
+          <p style="font-size:8.4pt;margin:4px 0 7px;">
             Pada hari ini, tanggal <strong>${formattedDate}</strong>, sebagai bentuk komitmen awal (<em>pra-PKS</em>) menjelang penandatanganan Perjanjian Kerja Sama (PKS), yang bertanda tangan di bawah ini:
           </p>
 
           <!-- Identitas Para Pihak -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:8.3pt;margin-bottom:6px;" class="avoid-break">
-            <div style="border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;background:#f8fafc;">
-              <div style="font-weight:800;color:#0f3d7a;margin-bottom:3px;">PIHAK PERTAMA</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:8.2pt;margin-bottom:7px;" class="avoid-break">
+            <div style="border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;background:#f8fafc;">
+              <div style="font-weight:800;color:#0f3d7a;margin-bottom:3px;border-bottom:1px solid #e2e8f0;padding-bottom:2px;">PIHAK PERTAMA</div>
               <div><strong>Nama:</strong> PT. Asuransi Umum BCA</div>
               <div><strong>Alamat:</strong> Gedung Sahid Sudirman Center Lt. 10 / Unit F, Jl. Jend. Sudirman No. 86, Jakarta 10220</div>
-              <div><strong>Diwakili Oleh:</strong> ${f.bcainsRep || 'Teressa Tumion'}</div>
-              <div><strong>Jabatan:</strong> ${f.bcainsRole || 'Marketing Strategy'}</div>
-              <div style="margin-top:2px;color:#475569;"><em>Selanjutnya disebut <strong>BCAinsurance</strong></em></div>
+              <div><strong>Diwakili Oleh:</strong> ${bcainsNameDisplay}</div>
+              <div><strong>Jabatan:</strong> ${f.bcainsRole.trim() || '...........................................'}</div>
+              <div style="margin-top:3px;color:#475569;"><em>Selanjutnya disebut <strong>BCAinsurance</strong></em></div>
             </div>
-            <div style="border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;background:#f8fafc;">
-              <div style="font-weight:800;color:#0f3d7a;margin-bottom:3px;">PIHAK KEDUA</div>
+            <div style="border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;background:#f8fafc;">
+              <div style="font-weight:800;color:#0f3d7a;margin-bottom:3px;border-bottom:1px solid #e2e8f0;padding-bottom:2px;">PIHAK KEDUA</div>
               <div><strong>Nama Merchant:</strong> ${f.merchantName || '...........................................'}</div>
               <div><strong>Nama Perusahaan:</strong> ${f.companyName || '........................................'}</div>
               <div><strong>Alamat Perusahaan:</strong> ${f.companyAddress || '.....................................'}</div>
               <div><strong>Diwakili Oleh:</strong> ${f.repName || '...........................................'} (${f.repRole || '............'})</div>
               <div><strong>No. HP / Email:</strong> ${f.contact || '..............................................'}</div>
-              <div style="margin-top:2px;color:#475569;"><em>Selanjutnya disebut <strong>${aliasDisplay}</strong></em></div>
+              <div style="margin-top:3px;color:#475569;"><em>Selanjutnya disebut <strong>${aliasDisplay}</strong></em></div>
             </div>
           </div>
 
@@ -1132,7 +1262,7 @@
           </p>
 
           <!-- Pasal 1 & 2 -->
-          <div style="font-size:8.3pt;">
+          <div style="font-size:8.2pt;">
             <p style="margin:3px 0;"><strong>Pasal 1 — Maksud dan Tujuan:</strong> Meningkatkan penjualan produk asuransi melalui kerja sama Merchant dan BCAinsurance dengan pemberian cuan/komisi, reward awal, dan insentif target sesuai paket yang dipilih.</p>
             <p style="margin:3px 0;"><strong>Pasal 2 — Pilihan Paket Komitmen Target:</strong></p>
           </div>
@@ -1140,39 +1270,43 @@
           ${paketTableHtml}
 
           <!-- Pasal 3 - 7 -->
-          <div style="font-size:8.2pt;margin-top:4px;">
-            <p style="margin:2.5px 0;"><strong>Pasal 3 — Komitmen Merchant:</strong> ${aliasDisplay} berkomitmen mengejar target premi sesuai paket selama 1 (satu) tahun sejak penandatanganan. ${channelClause} Merchant wajib menawarkan produk asuransi kepada pelanggan sesuai kriteria program serta menyediakan laporan transaksi berkala untuk keperluan rekonsiliasi.</p>
-            <p style="margin:2.5px 0;"><strong>Pasal 4 — Hak dan Kewajiban BCAinsurance:</strong> ${benefitClause} BCAinsurance memberikan cuan/komisi sebesar <strong>25%</strong> dari premi berhasil sesuai mekanisme yang berlaku, serta memproses hadiah/reward awal setelah pemenuhan syarat administrasi, verifikasi, dan penandatanganan PKS.</p>
-            <p style="margin:2.5px 0;"><strong>Pasal 5 — Hadiah &amp; Cuan Tambahan (S&amp;K Berlaku):</strong> Hadiah/Reward Awal diberikan 1x sesuai paket/ketentuan program dan kuota yang berlaku. Cuan Tambahan sebesar <strong>5%</strong> diberikan apabila Merchant mencapai 100% target tahunan setelah proses verifikasi dan rekonsiliasi data transaksi.</p>
-            <p style="margin:2.5px 0;"><strong>Pasal 6 — Jangka Waktu &amp; Transisi PKS:</strong> Komitmen awal ini berlaku selama 12 (dua belas) bulan dan menjadi dasar penyusunan serta penandatanganan Perjanjian Kerja Sama (PKS) resmi yang mengatur ketentuan teknis dan operasional secara rinci.</p>
-            <p style="margin:2.5px 0;"><strong>Pasal 7 — Penutup:</strong> Surat Komitmen ini dibuat dan ditandatangani secara sah oleh para pihak sebagai wujud kesepahaman awal program.</p>
+          <div style="font-size:8.1pt;margin-top:5px;">
+            <p style="margin:3px 0;"><strong>Pasal 3 — Komitmen Merchant:</strong> ${aliasDisplay} berkomitmen mengejar target premi sesuai paket selama 1 (satu) tahun sejak penandatanganan. ${channelClause} Merchant wajib menawarkan produk asuransi kepada pelanggan sesuai kriteria program serta menyediakan laporan transaksi berkala untuk keperluan rekonsiliasi.</p>
+            <p style="margin:3px 0;"><strong>Pasal 4 — Hak dan Kewajiban BCAinsurance:</strong> ${benefitClause} BCAinsurance memberikan cuan/komisi sebesar <strong>25%</strong> dari premi berhasil sesuai mekanisme yang berlaku, serta memproses hadiah/reward awal setelah pemenuhan syarat administrasi, verifikasi, dan penandatanganan PKS.</p>
+            <p style="margin:3px 0;"><strong>Pasal 5 — Hadiah &amp; Cuan Tambahan (S&amp;K Berlaku):</strong> Hadiah/Reward Awal diberikan 1x sesuai paket/ketentuan program dan kuota yang berlaku. Cuan Tambahan sebesar <strong>5%</strong> diberikan apabila Merchant mencapai 100% target tahunan setelah proses verifikasi dan rekonsiliasi data transaksi.</p>
+            <p style="margin:3px 0;"><strong>Pasal 6 — Jangka Waktu &amp; Transisi PKS:</strong> Komitmen awal ini berlaku selama 12 (dua belas) bulan dan menjadi dasar penyusunan serta penandatanganan Perjanjian Kerja Sama (PKS) resmi yang mengatur ketentuan teknis dan operasional secara rinci.</p>
+            <p style="margin:3px 0;"><strong>Pasal 7 — Penutup:</strong> Surat Komitmen ini dibuat dan ditandatangani secara sah oleh para pihak sebagai wujud kesepahaman awal program.</p>
           </div>
 
-          <!-- Blok Tanda Tangan -->
-          <div style="margin-top:10px;font-size:8.3pt;" class="avoid-break">
+          <!-- Blok Tanda Tangan Standar BCAinsurance (PNG Upload) & Partner (Digital Sign) -->
+          <div style="margin-top:12px;font-size:8.3pt;" class="avoid-break">
             <div style="text-align:right;margin-bottom:6px;font-weight:600;">Jakarta, ${formattedDate}</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;text-align:center;">
-              <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;background:#fcfcfd;">
-                <div style="font-weight:700;color:#0f3d7a;">PIHAK PERTAMA</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;text-align:center;">
+              <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px;background:#ffffff;">
+                <div style="font-weight:800;color:#0f3d7a;">PIHAK PERTAMA</div>
                 <div style="font-size:7.8pt;color:#475569;margin-bottom:4px;">PT. Asuransi Umum BCA</div>
-                <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-                  <img src="${DEFAULT_SIGNATURE_SVG}" alt="TTD Teressa Tumion" style="max-height:62px;width:auto;object-fit:contain;" />
-                </div>
-                <div style="font-weight:700;text-decoration:underline;margin-top:2px;">${f.bcainsRep || 'Teressa Tumion'}</div>
-                <div style="font-size:7.5pt;color:#64748b;">${f.bcainsRole || 'Marketing Strategy'}</div>
-              </div>
-
-              <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;background:#fcfcfd;">
-                <div style="font-weight:700;color:#0f3d7a;">PIHAK KEDUA</div>
-                <div style="font-size:7.8pt;color:#475569;margin-bottom:4px;">${f.companyName || 'Merchant / Perusahaan'}</div>
-                <div style="height:66px;display:flex;align-items:center;justify-content:center;">
+                <div style="height:70px;display:flex;align-items:center;justify-content:center;">
                   ${
-                    f.partnerSignature
-                      ? `<img src="${f.partnerSignature}" alt="TTD Partner" style="max-height:62px;width:auto;object-fit:contain;" />`
-                      : `<span style="font-size:7.5pt;color:#94a3b8;font-style:italic;">Tanda tangan digital partner</span>`
+                    f.bcainsSignature
+                      ? `<img src="${f.bcainsSignature}" alt="TTD Officer BCAinsurance" style="max-height:66px;max-width:190px;width:auto;object-fit:contain;" />`
+                      : `<span style="font-size:7.4pt;color:#94a3b8;font-style:italic;">Upload file tanda tangan (.PNG)</span>`
                   }
                 </div>
-                <div style="font-weight:700;text-decoration:underline;margin-top:2px;">${partnerNameDisplay}</div>
+                <div style="font-weight:700;text-decoration:underline;margin-top:3px;">${bcainsNameDisplay}</div>
+                <div style="font-size:7.5pt;color:#64748b;">${bcainsRoleDisplay}</div>
+              </div>
+
+              <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px;background:#ffffff;">
+                <div style="font-weight:800;color:#0f3d7a;">PIHAK KEDUA</div>
+                <div style="font-size:7.8pt;color:#475569;margin-bottom:4px;">${f.companyName || 'Merchant / Perusahaan'}</div>
+                <div style="height:70px;display:flex;align-items:center;justify-content:center;">
+                  ${
+                    f.partnerSignature
+                      ? `<img src="${f.partnerSignature}" alt="TTD Digital Partner" style="max-height:66px;max-width:190px;width:auto;object-fit:contain;" />`
+                      : `<span style="font-size:7.4pt;color:#94a3b8;font-style:italic;">Tanda tangan digital partner</span>`
+                  }
+                </div>
+                <div style="font-weight:700;text-decoration:underline;margin-top:3px;">${partnerNameDisplay}</div>
                 <div style="font-size:7.5pt;color:#64748b;">${f.repRole || 'Perwakilan Merchant'}</div>
               </div>
             </div>
@@ -1185,159 +1319,254 @@
       const f = state.form;
       const isNonApi = f.type === 'NON_API';
 
+      const isOfficerReady = Boolean(f.bcainsRep.trim() && f.bcainsSignature);
+      const isPartnerReady = Boolean(f.merchantName.trim() && f.companyName.trim());
+
       return `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <!-- Kolom Kiri: Form Pengisian Otomatis & Tanda Tangan -->
-          <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 no-print">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 class="text-base font-extrabold text-slate-900">Generator Surat Komitmen</h2>
-                <p class="text-[11px] text-slate-500">Isi data partner — dokumen &amp; nomor otomatis terisi</p>
-              </div>
-              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 text-[11px] font-bold">
-                Next: #${String(state.nextSeq).padStart(3, '0')}
-              </span>
-            </div>
+          <!-- Kolom Kiri: Panel Kontrol Terstruktur -->
+          <div class="xl:col-span-5 space-y-4 no-print">
 
-            <!-- Nomor & Tanggal Surat -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Nomor Surat (Otomatis Urut)</label>
-                <input type="text" value="${f.docNumber}" oninput="syncFormField('docNumber', this.value)"
-                  class="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            <!-- Header Panel & Indikator Kelengkapan -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Generator Surat Komitmen</h2>
+                  <p class="text-[11px] text-slate-500 mt-0.5">Pratinjau kertas A4 di kanan diperbarui secara otomatis</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-[11px] font-extrabold">
+                  Urut #${String(state.nextSeq).padStart(3, '0')}
+                </span>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Komitmen</label>
-                <input type="date" value="${f.docDate}" oninput="syncFormField('docDate', this.value)"
-                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
-              </div>
-            </div>
 
-            <!-- Pilih Versi Non-API (3 Paket) vs API (2 Paket) -->
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Jalur Komitmen</label>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="syncFormField('type', 'NON_API')"
-                  class="py-2 px-3 rounded-xl text-xs font-bold border transition ${isNonApi ? 'bg-blue-800 text-white border-blue-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
-                  Non-API (3 Paket)
-                </button>
-                <button type="button" onclick="syncFormField('type', 'API')"
-                  class="py-2 px-3 rounded-xl text-xs font-bold border transition ${!isNonApi ? 'bg-amber-400 text-blue-950 border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
-                  Integrasi API (2 Paket)
-                </button>
+              <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${isOfficerReady ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isOfficerReady ? 'bg-emerald-600' : 'bg-amber-500'}"></span>
+                  PIC BCAins: ${isOfficerReady ? 'Siap' : 'Lengkapi Nama & Sign PNG'}
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${isPartnerReady ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isPartnerReady ? 'bg-emerald-600' : 'bg-slate-400'}"></span>
+                  Data Merchant: ${isPartnerReady ? 'Siap' : 'Belum Lengkap'}
+                </span>
               </div>
             </div>
 
-            <!-- Pilihan Paket -->
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Pilih Paket Target</label>
-              ${
-                isNonApi
-                  ? `
-                    <div class="grid grid-cols-3 gap-2">
-                      ${['PAKET A', 'PAKET B', 'PAKET C'].map((pkg) => `
-                        <button type="button" onclick="syncFormField('selectedPackage', '${pkg}')"
-                          class="py-2 px-2 rounded-xl text-xs font-bold border transition ${f.selectedPackage === pkg ? 'bg-blue-50 text-blue-900 border-blue-700 ring-1 ring-blue-700' : 'bg-white text-slate-600 border-slate-300'}">
-                          ${pkg}
+            <!-- Section 1: Administrasi Dokumen & Paket -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3.5">
+              <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <span class="w-5 h-5 rounded-md bg-blue-900 text-white text-[10px] font-extrabold flex items-center justify-center">1</span>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Nomor Surat &amp; Skema Paket</h3>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Nomor Surat</label>
+                  <input type="text" value="${f.docNumber}" oninput="syncFormField('docNumber', this.value)"
+                    class="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Komitmen</label>
+                  <input type="date" value="${f.docDate}" oninput="syncFormField('docDate', this.value)"
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Jalur Kemitraan</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="syncFormField('type', 'NON_API')"
+                    class="py-2 px-3 rounded-xl text-xs font-bold border transition-all ${isNonApi ? 'bg-blue-900 text-white border-blue-900 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                    Non-API (3 Paket)
+                  </button>
+                  <button type="button" onclick="syncFormField('type', 'API')"
+                    class="py-2 px-3 rounded-xl text-xs font-bold border transition-all ${!isNonApi ? 'bg-amber-400 text-blue-950 border-amber-500 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                    Integrasi API (2 Paket)
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Pilihan Paket Target</label>
+                ${
+                  isNonApi
+                    ? `
+                      <div class="grid grid-cols-3 gap-2">
+                        ${['PAKET A', 'PAKET B', 'PAKET C'].map((pkg) => `
+                          <button type="button" onclick="syncFormField('selectedPackage', '${pkg}')"
+                            class="py-2 px-2 rounded-xl text-xs font-bold border transition-all ${f.selectedPackage === pkg ? 'bg-blue-50 text-blue-950 border-blue-800 ring-1 ring-blue-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">
+                            ${pkg}
+                          </button>
+                        `).join('')}
+                      </div>
+                    `
+                    : `
+                      <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="syncFormField('selectedPackage', 'API_5JT')"
+                          class="p-2.5 rounded-xl text-left text-xs border transition-all ${f.selectedPackage === 'API_5JT' ? 'bg-amber-50 text-blue-950 border-amber-500 ring-1 ring-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                          <div class="font-extrabold">Komitmen Rp5 Jt</div>
+                          <div class="text-[10px] text-slate-600">Target Rp50 Jt/bln</div>
                         </button>
-                      `).join('')}
-                    </div>
-                  `
-                  : `
-                    <div class="grid grid-cols-2 gap-2">
-                      <button type="button" onclick="syncFormField('selectedPackage', 'API_5JT')"
-                        class="p-2.5 rounded-xl text-left text-xs border transition ${f.selectedPackage === 'API_5JT' ? 'bg-amber-50 text-blue-950 border-amber-500 ring-1 ring-amber-500' : 'bg-white text-slate-700 border-slate-300'}">
-                        <div class="font-extrabold">Komitmen Rp5 Jt</div>
-                        <div class="text-[10px] text-slate-600">Target Rp50 Jt/bln</div>
-                      </button>
-                      <button type="button" onclick="syncFormField('selectedPackage', 'API_10JT')"
-                        class="p-2.5 rounded-xl text-left text-xs border transition ${f.selectedPackage === 'API_10JT' ? 'bg-amber-50 text-blue-950 border-amber-500 ring-1 ring-amber-500' : 'bg-white text-slate-700 border-slate-300'}">
-                        <div class="font-extrabold">Komitmen Rp10 Jt</div>
-                        <div class="text-[10px] text-slate-600">Target Rp100 Jt/bln</div>
-                      </button>
-                    </div>
-                  `
-              }
+                        <button type="button" onclick="syncFormField('selectedPackage', 'API_10JT')"
+                          class="p-2.5 rounded-xl text-left text-xs border transition-all ${f.selectedPackage === 'API_10JT' ? 'bg-amber-50 text-blue-950 border-amber-500 ring-1 ring-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                          <div class="font-extrabold">Komitmen Rp10 Jt</div>
+                          <div class="text-[10px] text-slate-600">Target Rp100 Jt/bln</div>
+                        </button>
+                      </div>
+                    `
+                }
+              </div>
             </div>
 
-            <!-- Data Merchant / Pihak Kedua -->
-            <div class="space-y-2.5 pt-1">
+            <!-- Section 2: Officer BCAinsurance (Pihak Pertama - Dinamis & Upload Sign PNG) -->
+            <div class="bg-white rounded-2xl border border-blue-200/90 p-5 shadow-sm space-y-3.5">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-md bg-blue-900 text-white text-[10px] font-extrabold flex items-center justify-center">2</span>
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-950">Pihak Pertama (PIC BCAinsurance)</h3>
+                </div>
+                <span class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">Auto-Save Profil</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Officer / PIC</label>
+                  <input type="text" value="${f.bcainsRep}" placeholder="Nama lengkap PIC BCAins" oninput="syncFormField('bcainsRep', this.value)"
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Jabatan / Unit</label>
+                  <input type="text" value="${f.bcainsRole}" placeholder="Contoh: Marketing Strategy" oninput="syncFormField('bcainsRole', this.value)"
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
+                </div>
+              </div>
+
+              <!-- Upload File Tanda Tangan PNG -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-700">File Tanda Tangan Officer (.PNG)</span>
+                  ${
+                    f.bcainsSignature
+                      ? `<button type="button" onclick="clearOfficerSignature()" class="text-[11px] text-red-600 hover:underline font-semibold">Hapus Sign</button>`
+                      : ''
+                  }
+                </div>
+
+                <div class="h-20 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center p-2 overflow-hidden">
+                  ${
+                    f.bcainsSignature
+                      ? `<img src="${f.bcainsSignature}" alt="Preview TTD Officer" class="max-h-16 w-auto object-contain" />`
+                      : `<span class="text-[11px] text-slate-400 text-center">Belum ada file PNG tanda tangan yang diunggah</span>`
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="flex-1 text-center cursor-pointer py-2 px-3 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold shadow-xs transition">
+                    ${f.bcainsSignature ? 'Ganti File Sign (.PNG)' : 'Upload Sign (.PNG)'}
+                    <input type="file" accept="image/png,image/webp,image/jpeg" onchange="handleOfficerSignatureUpload(event)" class="hidden" />
+                  </label>
+                  ${
+                    f.bcainsSignature
+                      ? `<button type="button" onclick="cleanOfficerSignatureBackground()" title="Hilangkan background putih pada foto tanda tangan"
+                          class="py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition">
+                          Transparankan BG
+                        </button>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 3: Data Merchant & Tanda Tangan Digital Partner -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
+              <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <span class="w-5 h-5 rounded-md bg-blue-900 text-white text-[10px] font-extrabold flex items-center justify-center">3</span>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Pihak Kedua (Merchant &amp; TTD Digital)</h3>
+              </div>
+
               <div>
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Merchant</label>
                 <input type="text" value="${f.merchantName}" placeholder="Contoh: Toko Kopi Nusantara" oninput="syncFormField('merchantName', this.value)"
-                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                  class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Perusahaan</label>
                 <input type="text" value="${f.companyName}" placeholder="Contoh: PT Nusantara Sukses Makmur" oninput="syncFormField('companyName', this.value)"
-                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                  class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Alamat Perusahaan</label>
                 <input type="text" value="${f.companyAddress}" placeholder="Alamat lengkap perusahaan" oninput="syncFormField('companyAddress', this.value)"
-                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                  class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
               </div>
+
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Diwakili Oleh</label>
                   <input type="text" value="${f.repName}" placeholder="Nama perwakilan" oninput="syncFormField('repName', this.value)"
-                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Jabatan Partner</label>
                   <input type="text" value="${f.repRole}" placeholder="Contoh: Direktur" oninput="syncFormField('repRole', this.value)"
-                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
                 </div>
               </div>
+
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">No. HP / Email</label>
                   <input type="text" value="${f.contact}" placeholder="0812.../email@domain.com" oninput="syncFormField('contact', this.value)"
-                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Sebutan Pihak Kedua</label>
                   <input type="text" value="${f.alias}" placeholder="Default: Nama Merchant" oninput="syncFormField('alias', this.value)"
-                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                    class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-700 focus:outline-none" />
                 </div>
               </div>
-            </div>
 
-            <!-- Tanda Tangan Digital Partner -->
-            <div class="pt-2 border-t border-slate-100">
-              <div class="flex items-center justify-between mb-1.5">
-                <label class="text-[11px] font-bold text-slate-700">Tanda Tangan Digital Partner (Pihak Kedua)</label>
-                <button type="button" onclick="clearPartnerSignature()" class="text-[11px] text-red-600 hover:underline font-semibold">
-                  Hapus TTD
-                </button>
+              <!-- Canvas Tanda Tangan Digital Partner -->
+              <div class="pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-bold text-slate-700">Tanda Tangan Digital Partner (Canvas Pad)</label>
+                  <button type="button" onclick="clearPartnerSignature()" class="text-[11px] text-red-600 hover:underline font-semibold">
+                    Bersihkan Pad
+                  </button>
+                </div>
+                <canvas id="partnerSigCanvas" width="400" height="115"
+                  class="w-full h-28 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:border-blue-400 touch-none cursor-crosshair transition"></canvas>
+                <p class="text-[10px] text-slate-500 mt-1">
+                  Goreskan tanda tangan perwakilan Merchant langsung pada kotak di atas.
+                </p>
               </div>
-              <canvas id="partnerSigCanvas" width="380" height="110"
-                class="w-full h-28 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 touch-none cursor-crosshair"></canvas>
-              <p class="text-[10px] text-slate-500 mt-1">
-                Pihak Pertama otomatis terisi: <strong>Teressa Tumion — Marketing Strategy</strong>.
-              </p>
             </div>
 
-            <!-- Tombol Aksi -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+            <!-- Action Bar -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button type="button" onclick="saveAndLockCommitment()"
-                class="sm:col-span-3 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">
-                Simpan &amp; Catat ke Dashboard
+                class="sm:col-span-3 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-all">
+                Simpan &amp; Catat ke Dashboard Tracking
               </button>
               <button type="button" onclick="window.print()"
-                class="sm:col-span-2 py-2 px-3 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold transition">
-                Export / Cetak PDF (A4)
+                class="sm:col-span-2 py-2.5 px-3 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold transition-all">
+                Cetak / Simpan PDF (A4)
               </button>
               <button type="button" onclick="exportWordDocument()"
-                class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
-                Word (.doc)
+                class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-all">
+                Export Word (.doc)
               </button>
             </div>
           </div>
 
-          <!-- Kolom Kanan: Live Preview Dokumen Surat Komitmen -->
+          <!-- Kolom Kanan: Live Preview Dokumen A4 -->
           <div class="xl:col-span-7">
-            ${renderCommitmentDocumentPreview()}
+            <div class="flex items-center justify-between mb-2.5 px-1 no-print">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Live Preview Dokumen (Standar A4)</span>
+              <span class="text-[11px] text-slate-500">Siap cetak tanpa terpotong</span>
+            </div>
+            <div id="liveDocPreviewWrapper">
+              ${renderCommitmentDocumentPreview()}
+            </div>
           </div>
         </div>
       `;
@@ -1352,17 +1581,17 @@
         <div class="space-y-6">
           <!-- KPI Cards -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
               <p class="text-xs font-semibold text-slate-500">Total Komitmen Tertandatangani</p>
-              <p class="text-2xl font-extrabold text-blue-900 mt-1">${totalDocs} Merchant</p>
+              <p class="text-2xl font-extrabold text-blue-950 mt-1">${totalDocs} Merchant</p>
               <p class="text-[11px] text-slate-400 mt-1">Nomor urut berikutnya: ${getDocNumberFromSeq(state.nextSeq)}</p>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
               <p class="text-xs font-semibold text-slate-500">Akumulasi Proyeksi Premi / Tahun</p>
               <p class="text-2xl font-extrabold text-emerald-700 mt-1">${formatRupiah(totalAnnualPremi)}</p>
               <p class="text-[11px] text-slate-400 mt-1">Gabungan jalur Non-API &amp; API Order</p>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
               <p class="text-xs font-semibold text-slate-500">Total Indikasi Reward Awal</p>
               <p class="text-2xl font-extrabold text-amber-600 mt-1">${formatRupiah(totalRewardAwal)}</p>
               <p class="text-[11px] text-slate-400 mt-1">Mengikuti S&amp;K program &amp; PKS final</p>
@@ -1370,14 +1599,14 @@
           </div>
 
           <!-- Tabel Tracking Merchant -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 class="text-base font-extrabold text-slate-900">Dashboard Tracking Komitmen Merchant</h2>
-                <p class="text-xs text-slate-500">Daftar merchant yang telah menandatangani komitmen awal untuk follow-up PKS</p>
+                <p class="text-xs text-slate-500">Arsip komitmen awal yang telah ditandatangani untuk proses follow-up PKS</p>
               </div>
               <button type="button" onclick="state.activeTab='komitmen'; renderApp();"
-                class="px-3.5 py-2 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold transition">
+                class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold transition self-start sm:self-auto">
                 + Komitmen Baru
               </button>
             </div>
@@ -1385,7 +1614,7 @@
             ${
               state.records.length === 0
                 ? `
-                  <div class="p-10 text-center text-xs text-slate-500">
+                  <div class="p-12 text-center text-xs text-slate-500">
                     Belum ada data komitmen yang tersimpan. Silakan buat surat komitmen baru di tab <strong>Generator Komitmen</strong>.
                   </div>
                 `
@@ -1394,37 +1623,42 @@
                     <table class="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                          <th class="py-3 px-4 font-bold">No. Surat</th>
-                          <th class="py-3 px-4 font-bold">Merchant &amp; Perusahaan</th>
-                          <th class="py-3 px-4 font-bold">Jalur &amp; Paket</th>
-                          <th class="py-3 px-4 font-bold">Target / Tahun</th>
-                          <th class="py-3 px-4 font-bold">TTD</th>
-                          <th class="py-3 px-4 font-bold text-right">Aksi</th>
+                          <th class="py-3.5 px-4 font-bold">No. Surat</th>
+                          <th class="py-3.5 px-4 font-bold">Merchant &amp; Perusahaan</th>
+                          <th class="py-3.5 px-4 font-bold">PIC BCAinsurance</th>
+                          <th class="py-3.5 px-4 font-bold">Jalur &amp; Paket</th>
+                          <th class="py-3.5 px-4 font-bold">Target / Tahun</th>
+                          <th class="py-3.5 px-4 font-bold">Status TTD</th>
+                          <th class="py-3.5 px-4 font-bold text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-slate-100">
                         ${state.records.map((r) => `
-                          <tr class="hover:bg-slate-50/70">
-                            <td class="py-3 px-4 font-semibold text-blue-900 whitespace-nowrap">${r.docNumber}</td>
-                            <td class="py-3 px-4">
+                          <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3.5 px-4 font-semibold text-blue-950 whitespace-nowrap">${r.docNumber}</td>
+                            <td class="py-3.5 px-4">
                               <div class="font-bold text-slate-900">${r.merchantName}</div>
                               <div class="text-[11px] text-slate-500">${r.companyName}</div>
                             </td>
-                            <td class="py-3 px-4">
-                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.type === 'API' ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'}">
+                            <td class="py-3.5 px-4">
+                              <div class="font-semibold text-slate-800">${r.bcainsRep || '-'}</div>
+                              <div class="text-[11px] text-slate-500">${r.bcainsRole || ''}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.type === 'API' ? 'bg-amber-100 text-amber-950' : 'bg-blue-100 text-blue-950'}">
                                 ${r.type === 'API' ? 'API Order' : 'Non-API'}
                               </span>
                               <div class="text-[11px] text-slate-600 mt-0.5">${r.packageLabel}</div>
                             </td>
-                            <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${formatRupiah(r.annualPremi)}</td>
-                            <td class="py-3 px-4">
-                              ${r.partnerSignature ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">Signed</span>` : `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px]">Draft</span>`}
+                            <td class="py-3.5 px-4 font-semibold text-slate-800 whitespace-nowrap">${formatRupiah(r.annualPremi)}</td>
+                            <td class="py-3.5 px-4">
+                              ${r.partnerSignature ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">Signed</span>` : `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold">Draft</span>`}
                             </td>
-                            <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
-                              <button type="button" onclick="loadRecordToPreview('${r.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold">
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                              <button type="button" onclick="loadRecordToPreview('${r.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold transition">
                                 Buka / Cetak
                               </button>
-                              <button type="button" onclick="deleteRecord('${r.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold">
+                              <button type="button" onclick="deleteRecord('${r.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold transition">
                                 Hapus
                               </button>
                             </td>
@@ -1456,32 +1690,32 @@
 
       return `
         <div class="min-h-screen flex flex-col">
-          <!-- Top Bar -->
-          <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+          <!-- Top Navigation Bar -->
+          <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30 no-print">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
               <div class="flex items-center gap-3">
                 ${renderBigBrandMark('h-9 w-auto rounded-lg')}
                 <div>
                   <span class="font-extrabold text-sm text-blue-950 tracking-tight block leading-none">BIG Cuan Merchant</span>
-                  <span class="text-[10px] text-slate-500 font-medium">BCAinsurance • Desember 2026</span>
+                  <span class="text-[10px] text-slate-500 font-medium">PT Asuransi Umum BCA • Desember 2026</span>
                 </div>
               </div>
 
-              <nav class="hidden md:flex items-center gap-1.5">
+              <nav class="hidden md:flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60">
                 ${navItems.map((item) => `
                   <button type="button" onclick="state.activeTab='${item.id}'; renderApp();"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.activeTab === item.id ? 'bg-blue-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+                    class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all ${state.activeTab === item.id ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}">
                     ${item.label}
                   </button>
                 `).join('')}
               </nav>
 
               <div class="flex items-center gap-2.5">
-                <span class="hidden sm:inline-block text-xs text-slate-600 font-semibold">
-                  User: <strong class="text-slate-900">${state.session.username}</strong>
+                <span class="hidden sm:inline-block text-xs text-slate-500 font-medium">
+                  User: <strong class="text-slate-900 font-bold">${state.session.username}</strong>
                 </span>
                 <button type="button" onclick="logoutUser()"
-                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 text-xs font-bold transition">
+                  class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200/80 text-xs font-bold transition">
                   Keluar
                 </button>
               </div>
@@ -1491,7 +1725,7 @@
             <div class="flex md:hidden items-center gap-1.5 px-4 pb-2.5 overflow-x-auto">
               ${navItems.map((item) => `
                 <button type="button" onclick="state.activeTab='${item.id}'; renderApp();"
-                  class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${state.activeTab === item.id ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-600'}">
+                  class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${state.activeTab === item.id ? 'bg-blue-950 text-white' : 'bg-slate-100 text-slate-600'}">
                   ${item.label}
                 </button>
               `).join('')}
@@ -1502,7 +1736,7 @@
           ${
             state.toast
               ? `
-                <div class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl no-print">
+                <div class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 no-print">
                   ${state.toast}
                 </div>
               `
@@ -1531,4 +1765,4 @@
     detectRepoLogoFile();
   </script>
 </body>
-  </html>
+</html>
