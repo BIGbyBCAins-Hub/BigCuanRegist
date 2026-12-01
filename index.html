@@ -39,24 +39,54 @@
     }
 
     @media print {
-      body {
+      html, body {
         background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
       .no-print {
         display: none !important;
       }
       .print-sheet {
-        width: 210mm !important;
-        min-height: 297mm !important;
-        padding: 10mm 14mm !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: auto !important;
+        padding: 4mm 6mm !important;
         margin: 0 auto !important;
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
-        font-size: 9pt !important;
-        line-height: 1.38 !important;
+        font-size: 7.9pt !important;
+        line-height: 1.28 !important;
+      }
+      .print-sheet h2 {
+        font-size: 11.5pt !important;
+        margin-bottom: 1px !important;
+      }
+      .print-sheet .doc-header-bar {
+        padding-bottom: 6px !important;
+      }
+      .print-sheet .doc-title-block {
+        margin-top: 8px !important;
+        margin-bottom: 8px !important;
+      }
+      .print-sheet .doc-section-gap {
+        margin-top: 6px !important;
+      }
+      .print-sheet .doc-pasal-gap {
+        margin-top: 5px !important;
+      }
+      .print-sheet table {
+        font-size: 7.3pt !important;
+      }
+      .print-sheet th,
+      .print-sheet td {
+        padding: 3px 5px !important;
+      }
+      .print-sheet .sig-box {
+        height: 46px !important;
       }
       .avoid-break {
         break-inside: avoid !important;
@@ -64,7 +94,7 @@
       }
       @page {
         size: A4 portrait;
-        margin: 6mm;
+        margin: 8mm 10mm;
       }
     }
   </style>
@@ -82,6 +112,7 @@
      * - Tanda Tangan Digital Interaktif (Canvas Pad) khusus Partner / Merchant
      * - Nomor Otomatis 001, 002, 003 .../BIG-Cuan/BCAinsurance/XII/2026
      * - Export Cetak PDF A4 Presisi & Word (.doc) + Dashboard Tracking
+     * - Toggle Show/Hide Password pada form Login
      * ========================================================================
      */
 
@@ -95,6 +126,9 @@
     };
 
     const ADMIN_CREATE_PASS = 'Bigcuan2026';
+
+    const BCAINS_OFFICE_ADDRESS =
+      'Gedung Sahid Sudirman Center Lantai 10 / Unit F, Jl. Jend. Sudirman No. 86, Jakarta 10220';
 
     const REPO_BIG_LOGO_CANDIDATES = [
       './logo-big.png',
@@ -125,6 +159,67 @@
           <text x="145" y="56" font-family="Poppins, sans-serif" font-weight="700" font-size="11" fill="#ffffff">BCAins</text>
         </svg>
       `);
+
+    const NON_API_PACKAGES = [
+      {
+        code: 'PAKET A',
+        name: 'PAKET A',
+        targetLabel: '4 Transaksi/hari',
+        dailyPremi: 200000,
+        monthlyPremi: 6000000,
+        annualPremi: 72000000,
+        commissionPct: 25,
+        rewardAwal: 5000000,
+        extraRewardPct: 5
+      },
+      {
+        code: 'PAKET B',
+        name: 'PAKET B',
+        targetLabel: '6 Transaksi/hari',
+        dailyPremi: 300000,
+        monthlyPremi: 9000000,
+        annualPremi: 108000000,
+        commissionPct: 25,
+        rewardAwal: 8000000,
+        extraRewardPct: 5
+      },
+      {
+        code: 'PAKET C',
+        name: 'PAKET C',
+        targetLabel: '10 Transaksi/hari',
+        dailyPremi: 500000,
+        monthlyPremi: 15000000,
+        annualPremi: 180000000,
+        commissionPct: 25,
+        rewardAwal: 15000000,
+        extraRewardPct: 5
+      }
+    ];
+
+    const API_PACKAGES = [
+      {
+        code: 'API_PAKET_1',
+        name: 'PAKET API 1',
+        targetLabel: 'Target Premi Rp50.000.000/bulan',
+        dailyPremi: null,
+        monthlyPremi: 50000000,
+        annualPremi: 600000000,
+        commissionPct: 25,
+        rewardAwal: 5000000,
+        extraRewardPct: 5
+      },
+      {
+        code: 'API_PAKET_2',
+        name: 'PAKET API 2',
+        targetLabel: 'Target Premi Rp100.000.000/bulan',
+        dailyPremi: null,
+        monthlyPremi: 100000000,
+        annualPremi: 1200000000,
+        commissionPct: 25,
+        rewardAwal: 10000000,
+        extraRewardPct: 5
+      }
+    ];
 
     function initStorage() {
       if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
@@ -171,6 +266,7 @@
     const state = {
       session: null,
       authTab: 'login',
+      showLoginPass: false,
       activeTab: 'beranda',
       branding: null,
       records: [],
@@ -309,7 +405,33 @@
     }
 
     function formatRupiah(num) {
-      return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+      if (num === null || num === undefined || num === '') return '-';
+      return 'Rp' + Number(num).toLocaleString('id-ID');
+    }
+
+    function getPackagesByType(type = state.form.type) {
+      return type === 'NON_API' ? NON_API_PACKAGES : API_PACKAGES;
+    }
+
+    function getSelectedPackageObj() {
+      const list = getPackagesByType(state.form.type);
+      return list.find((p) => p.code === state.form.selectedPackage) || list[0];
+    }
+
+    function getPackageMetrics() {
+      const pkg = getSelectedPackageObj();
+      return {
+        code: pkg.code,
+        name: pkg.name,
+        label: `${pkg.name} — ${pkg.targetLabel}`,
+        targetLabel: pkg.targetLabel,
+        dailyPremi: pkg.dailyPremi,
+        monthlyPremi: pkg.monthlyPremi,
+        annualPremi: pkg.annualPremi,
+        commissionPct: pkg.commissionPct,
+        rewardAwal: pkg.rewardAwal,
+        extraRewardPct: pkg.extraRewardPct
+      };
     }
 
     function fileToBase64(file) {
@@ -382,6 +504,19 @@
     // ========================================================================
     // AUTHENTICATION HANDLERS
     // ========================================================================
+    function toggleLoginPasswordVisibility() {
+      state.showLoginPass = !state.showLoginPass;
+      const passInput = document.getElementById('privLoginPass');
+      const btnEl = document.getElementById('toggleLoginPassBtn');
+      if (passInput) {
+        passInput.type = state.showLoginPass ? 'text' : 'password';
+      }
+      if (btnEl) {
+        btnEl.textContent = state.showLoginPass ? 'Hide' : 'Show';
+        btnEl.setAttribute('aria-pressed', String(state.showLoginPass));
+      }
+    }
+
     function onLoginSubmit(e) {
       e.preventDefault();
       state.loginError = '';
@@ -395,6 +530,7 @@
 
       if (!found) {
         state.loginError = 'Username atau password tidak sesuai.';
+        state.showLoginPass = false;
         renderApp();
         const uEl = document.getElementById('privLoginUser');
         const pEl = document.getElementById('privLoginPass');
@@ -413,6 +549,7 @@
       };
       localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionObj));
       state.session = sessionObj;
+      state.showLoginPass = false;
       if (userInput) userInput.value = '';
       if (passInput) passInput.value = '';
       state.activeTab = 'beranda';
@@ -455,6 +592,7 @@
     function logoutUser() {
       localStorage.removeItem(STORAGE_KEYS.SESSION);
       state.session = null;
+      state.showLoginPass = false;
       state.loginError = '';
       renderApp();
     }
@@ -607,29 +745,12 @@
       }
 
       if (field === 'type') {
-        state.form.selectedPackage = value === 'NON_API' ? 'PAKET B' : 'API_5JT';
+        state.form.selectedPackage = value === 'NON_API' ? 'PAKET B' : 'API_PAKET_1';
         renderApp();
       } else if (field === 'selectedPackage') {
         renderApp();
       } else {
         updateLivePreviewOnly();
-      }
-    }
-
-    function getPackageMetrics() {
-      if (state.form.type === 'NON_API') {
-        const map = {
-          'PAKET A': { label: 'Paket A (4 Trx/Hari)', monthlyPremi: 6000000, annualPremi: 72000000, rewardAwal: 5000000 },
-          'PAKET B': { label: 'Paket B (6 Trx/Hari)', monthlyPremi: 9000000, annualPremi: 108000000, rewardAwal: 8000000 },
-          'PAKET C': { label: 'Paket C (10 Trx/Hari)', monthlyPremi: 15000000, annualPremi: 180000000, rewardAwal: 15000000 }
-        };
-        return map[state.form.selectedPackage] || map['PAKET B'];
-      } else {
-        const map = {
-          'API_5JT': { label: 'Komitmen Awal Rp5 Juta (Target Rp50 Jt/Bln)', monthlyPremi: 50000000, annualPremi: 600000000, rewardAwal: 5000000 },
-          'API_10JT': { label: 'Komitmen Awal Rp10 Juta (Target Rp100 Jt/Bln)', monthlyPremi: 100000000, annualPremi: 1200000000, rewardAwal: 10000000 }
-        };
-        return map[state.form.selectedPackage] || map['API_5JT'];
       }
     }
 
@@ -771,11 +892,11 @@
             </div>
 
             <div class="grid grid-cols-2 bg-slate-100 p-1.5 mx-6 mt-5 rounded-xl border border-slate-200/70">
-              <button type="button" onclick="state.authTab='login'; state.loginError=''; renderApp();"
+              <button type="button" onclick="state.authTab='login'; state.showLoginPass=false; state.loginError=''; renderApp();"
                 class="py-2 text-xs font-bold rounded-lg transition-all ${state.authTab === 'login' ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">
                 Sign In
               </button>
-              <button type="button" onclick="state.authTab='register'; state.registerError=''; state.registerSuccess=''; renderApp();"
+              <button type="button" onclick="state.authTab='register'; state.showLoginPass=false; state.registerError=''; state.registerSuccess=''; renderApp();"
                 class="py-2 text-xs font-bold rounded-lg transition-all ${state.authTab === 'register' ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">
                 Buat Akun Baru
               </button>
@@ -793,8 +914,14 @@
                       </div>
                       <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
-                        <input id="privLoginPass" type="password" name="password" value="" autocomplete="new-password" required
-                          class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-blue-700 transition" />
+                        <div class="relative">
+                          <input id="privLoginPass" type="${state.showLoginPass ? 'text' : 'password'}" name="password" value="" autocomplete="new-password" required
+                            class="w-full pl-4 pr-16 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-blue-700 transition" />
+                          <button id="toggleLoginPassBtn" type="button" onclick="toggleLoginPasswordVisibility()" aria-pressed="${state.showLoginPass}"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold text-blue-900 hover:text-blue-950 hover:bg-blue-50 rounded-lg transition">
+                            ${state.showLoginPass ? 'Hide' : 'Show'}
+                          </button>
+                        </div>
                       </div>
                       ${state.loginError ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">${state.loginError}</div>` : ''}
                       <button type="submit" class="w-full py-3 px-4 bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
@@ -914,7 +1041,7 @@
               </span>
               <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Program BIG Cuan x Merchant BCA</h2>
               <p class="text-xs sm:text-sm text-blue-100 leading-relaxed">
-                Buat dan cetak Surat Kesepakatan Komitmen Target (Pra-PKS) jalur Non-API maupun API dengan penomoran otomatis, profil &amp; tanda tangan Officer BCAinsurance, serta tanda tangan digital Partner langsung di layar.
+                Buat dan cetak Surat Kesepakatan Komitmen Target (Pra-PKS) jalur Non-API maupun API lengkap dengan Pasal 1–7, tabel paket, penomoran otomatis, profil &amp; tanda tangan Officer BCAinsurance, serta tanda tangan digital Partner langsung di layar.
               </p>
               <div class="pt-2 flex flex-wrap gap-3">
                 <button type="button" onclick="state.activeTab='komitmen'; renderApp();"
@@ -940,27 +1067,27 @@
               </div>
               <h3 class="text-lg font-extrabold text-slate-900">Paket A, Paket B &amp; Paket C</h3>
               <p class="text-xs text-slate-600 leading-relaxed">
-                Cocok untuk merchant operasional harian dengan target transaksi per hari (4, 6, atau 10 transaksi/hari) dan proyeksi premi bulanan/tahunan beserta reward awal.
+                Target transaksi harian melalui mesin EDC APOS BCA (menu APOSURE), komisi 25%, Reward Awal dalam bentuk Gadget, serta reward tambahan 5%.
               </p>
               <div class="text-xs font-semibold text-slate-700 pt-1 space-y-1">
-                <div>• Paket A (4 Trx/Hari): Premi Rp6 Jt/bln • Reward Awal Rp5 Jt</div>
-                <div>• Paket B (6 Trx/Hari): Premi Rp9 Jt/bln • Reward Awal Rp8 Jt</div>
-                <div>• Paket C (10 Trx/Hari): Premi Rp15 Jt/bln • Reward Awal Rp15 Jt</div>
+                <div>• Paket A (4 Trx/Hari): Premi Rp200 rb/hr (Rp6 Jt/bln • Rp72 Jt/thn) • Reward Awal Rp5 Jt</div>
+                <div>• Paket B (6 Trx/Hari): Premi Rp300 rb/hr (Rp9 Jt/bln • Rp108 Jt/thn) • Reward Awal Rp8 Jt</div>
+                <div>• Paket C (10 Trx/Hari): Premi Rp500 rb/hr (Rp15 Jt/bln • Rp180 Jt/thn) • Reward Awal Rp15 Jt</div>
               </div>
             </div>
 
             <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-800">Jalur API</span>
-                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800">2 Skema Komitmen</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800">2 Paket Target</span>
               </div>
-              <h3 class="text-lg font-extrabold text-slate-900">Integrasi Sistem / API</h3>
+              <h3 class="text-lg font-extrabold text-slate-900">Paket API 1 &amp; Paket API 2</h3>
               <p class="text-xs text-slate-600 leading-relaxed">
-                Dirancang untuk mitra dengan integrasi sistem/API bervolume lebih besar dengan pilihan komitmen awal Rp5 Juta atau Rp10 Juta.
+                Skema integrasi sistem/API dengan komisi dan ketentuan tambahan yang sama, dibedakan pada target premi dan reward awal.
               </p>
               <div class="text-xs font-semibold text-slate-700 pt-1 space-y-1">
-                <div>• Komitmen Awal Rp5 Juta (Target Rp50 Jt/Bln) • Reward Awal Rp5 Jt</div>
-                <div>• Komitmen Awal Rp10 Juta (Target Rp100 Jt/Bln) • Reward Awal Rp10 Jt</div>
+                <div>• Paket API 1: Target Rp50 Jt/bln (Rp600 Jt/thn) • Komisi 25% • Reward Awal Rp5 Jt • Tambahan 5%</div>
+                <div>• Paket API 2: Target Rp100 Jt/bln (Rp1,2 M/thn) • Komisi 25% • Reward Awal Rp10 Jt • Tambahan 5%</div>
               </div>
             </div>
           </div>
@@ -972,23 +1099,15 @@
       const f = state.form;
       const metrics = getPackageMetrics();
       const isNonApi = f.type === 'NON_API';
+      const packages = getPackagesByType(f.type);
       const logoH = (state.branding && state.branding.logoHeightPx) || 44;
-
-      const packageRows = isNonApi
-        ? [
-            { code: 'PAKET A', desc: 'Paket A — Target 4 Transaksi / Hari', monthly: 6000000, annual: 72000000, reward: 5000000 },
-            { code: 'PAKET B', desc: 'Paket B — Target 6 Transaksi / Hari', monthly: 9000000, annual: 108000000, reward: 8000000 },
-            { code: 'PAKET C', desc: 'Paket C — Target 10 Transaksi / Hari', monthly: 15000000, annual: 180000000, reward: 15000000 }
-          ]
-        : [
-            { code: 'API_5JT', desc: 'Skema API — Komitmen Awal Rp5 Juta (Target Rp50 Jt/Bln)', monthly: 50000000, annual: 600000000, reward: 5000000 },
-            { code: 'API_10JT', desc: 'Skema API — Komitmen Awal Rp10 Juta (Target Rp100 Jt/Bln)', monthly: 100000000, annual: 1200000000, reward: 10000000 }
-          ];
+      const pihakKeduaSebutan = (f.alias || f.merchantName || 'PIHAK KEDUA').trim();
+      const partnerSignName = (f.repName || f.merchantName || '........................................').trim();
 
       return `
-        <div id="printableCommitmentDoc" class="print-sheet a4-canvas p-6 sm:p-8 text-slate-800 border border-slate-200 rounded-2xl shadow-sm">
+        <div id="printableCommitmentDoc" class="print-sheet a4-canvas p-6 sm:p-7 text-slate-800 border border-slate-200 rounded-2xl shadow-sm">
           <!-- 1. HEADER LOGO KIRI & KANAN -->
-          <div class="flex items-center justify-between gap-4 pb-3 border-b-2 border-blue-950 avoid-break">
+          <div class="doc-header-bar flex items-center justify-between gap-4 pb-2.5 border-b-2 border-blue-950 avoid-break">
             <div class="flex items-center shrink-0">
               ${
                 state.branding && state.branding.headerLeftLogo
@@ -1019,78 +1138,110 @@
           </div>
 
           <!-- 2. JUDUL DOKUMEN & PROGRAM DI BAWAH HEADER -->
-          <div class="text-center mt-4 mb-5 avoid-break">
-            <h2 class="text-base sm:text-lg font-extrabold tracking-wide text-slate-900 uppercase leading-snug">
+          <div class="doc-title-block text-center mt-3 mb-3.5 avoid-break">
+            <h2 class="text-base sm:text-[17px] font-extrabold tracking-wide text-slate-900 uppercase leading-snug">
               SURAT KESEPAKATAN KOMITMEN TARGET (PRA-PKS)
             </h2>
-            <div class="text-xs sm:text-sm font-bold text-blue-950 mt-1">
+            <div class="text-xs sm:text-[13px] font-bold text-blue-950 mt-0.5">
               Program BIG Cuan x Merchant BCA 2026 (${isNonApi ? 'Jalur Non-API' : 'Jalur API'})
             </div>
-            <div class="text-[11px] sm:text-xs font-medium text-slate-600 mt-1">
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">
               Nomor: <span class="font-semibold text-slate-800">${f.docNumber || '001/BIG-Cuan/BCAinsurance/XII/2026'}</span>
             </div>
           </div>
 
-          <!-- 3. PEMBUKA & IDENTITAS PARA PIHAK -->
-          <div class="space-y-3 text-xs leading-relaxed text-slate-700">
+          <!-- CATATAN STATUS PRA-PKS -->
+          <div class="doc-section-gap px-3 py-2 rounded-lg bg-blue-50/80 border border-blue-200/80 text-[10.5px] text-slate-700 avoid-break">
+            <span class="font-bold text-blue-950">Catatan Pra-PKS:</span> Dokumen ini merupakan kesepakatan komitmen awal (<em>pra-PKS</em>) sebagai pernyataan kesungguhan target program. Ketentuan kerja sama yang mengikat secara resmi, rinci, dan final akan dituangkan serta berlaku efektif melalui penandatanganan Perjanjian Kerja Sama (PKS) oleh Para Pihak.
+          </div>
+
+          <!-- 3. IDENTITAS PARA PIHAK -->
+          <div class="doc-section-gap space-y-2.5 text-[11px] leading-relaxed text-slate-700">
             <p class="avoid-break">
               Pada hari ini, tanggal <span class="font-bold text-slate-900">${formatIndonesianDate(f.docDate)}</span>,
               sebagai bentuk komitmen awal (<em>pra-PKS</em>) menjelang penandatanganan Perjanjian Kerja Sama (PKS),
               yang bertanda tangan di bawah ini:
             </p>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 avoid-break">
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                <div class="text-[11px] font-extrabold text-blue-950 uppercase tracking-wide">Pihak Pertama (BCAinsurance)</div>
-                <div><span class="text-slate-500">Nama Officer:</span> <span class="font-semibold text-slate-900">${f.bcainsRep || '........................................'}</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 avoid-break">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
+                <div class="text-[10px] font-extrabold text-blue-950 uppercase tracking-wide">Pihak Pertama (BCAinsurance)</div>
+                <div><span class="text-slate-500">Nama:</span> <span class="font-semibold text-slate-900">PT. Asuransi Umum BCA</span></div>
+                <div><span class="text-slate-500">Alamat:</span> <span class="font-medium text-slate-800">${BCAINS_OFFICE_ADDRESS}</span></div>
+                <div><span class="text-slate-500">Diwakili Oleh:</span> <span class="font-semibold text-slate-900">${f.bcainsRep || '........................................'}</span></div>
                 <div><span class="text-slate-500">Jabatan:</span> <span class="font-semibold text-slate-900">${f.bcainsRole || '........................................'}</span></div>
-                <div><span class="text-slate-500">Perusahaan:</span> <span class="font-semibold text-slate-900">PT Asuransi Umum BCA (BCAinsurance)</span></div>
+                <div class="text-[10px] text-slate-500 pt-0.5">Selanjutnya disebut <span class="font-bold text-blue-950">BCAinsurance</span></div>
               </div>
 
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                <div class="text-[11px] font-extrabold text-blue-950 uppercase tracking-wide">Pihak Kedua (Partner / Merchant)</div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
+                <div class="text-[10px] font-extrabold text-blue-950 uppercase tracking-wide">Pihak Kedua (Partner / Merchant)</div>
                 <div><span class="text-slate-500">Nama Merchant:</span> <span class="font-semibold text-slate-900">${f.merchantName || '........................................'}</span></div>
-                <div><span class="text-slate-500">Perusahaan:</span> <span class="font-semibold text-slate-900">${f.companyName || '........................................'}</span></div>
-                <div><span class="text-slate-500">Perwakilan:</span> <span class="font-semibold text-slate-900">${f.repName || '....................'} ${f.repRole ? `(${f.repRole})` : ''}</span></div>
-                <div><span class="text-slate-500">Kontak / Alias:</span> <span class="font-semibold text-slate-900">${f.contact || '-'} ${f.alias ? `• ${f.alias}` : ''}</span></div>
-                ${f.companyAddress ? `<div><span class="text-slate-500">Alamat:</span> <span class="font-medium text-slate-800">${f.companyAddress}</span></div>` : ''}
+                <div><span class="text-slate-500">Nama Perusahaan:</span> <span class="font-semibold text-slate-900">${f.companyName || '........................................'}</span></div>
+                <div><span class="text-slate-500">Alamat Perusahaan:</span> <span class="font-medium text-slate-800">${f.companyAddress || '........................................'}</span></div>
+                <div><span class="text-slate-500">Diwakili Oleh:</span> <span class="font-semibold text-slate-900">${f.repName || '....................'} ${f.repRole ? `(${f.repRole})` : ''}</span></div>
+                <div><span class="text-slate-500">No. HP / Email:</span> <span class="font-semibold text-slate-900">${f.contact || '........................................'}</span></div>
+                <div class="text-[10px] text-slate-500 pt-0.5">Selanjutnya disebut <span class="font-bold text-slate-900">${pihakKeduaSebutan}</span></div>
               </div>
             </div>
 
-            <!-- 4. RINCIAN KOMITMEN & TABEL PAKET -->
-            <div class="pt-1 avoid-break">
-              <div class="text-xs font-extrabold text-slate-900 mb-1.5">
-                Rincian Komitmen Target (${isNonApi ? 'Jalur Non-API' : 'Jalur API'}):
-              </div>
-              <p class="mb-2.5 text-slate-700">
-                Pihak Kedua menyatakan komitmen target untuk paket terpilih <span class="font-bold text-blue-950">${metrics.label}</span>
-                dengan estimasi premi bulanan <span class="font-bold text-slate-900">${formatRupiah(metrics.monthlyPremi)}</span>,
-                proyeksi tahunan <span class="font-bold text-slate-900">${formatRupiah(metrics.annualPremi)}</span>,
-                dan indikasi reward awal <span class="font-bold text-emerald-700">${formatRupiah(metrics.rewardAwal)}</span>.
+            <p class="avoid-break font-medium text-slate-800">
+              Kedua belah Pihak sepakat untuk mengikatkan diri dalam komitmen awal <span class="font-bold text-blue-950">Program BIG Cuan x Merchant BCA 2026 (${isNonApi ? 'Jalur Non-API' : 'Jalur API'})</span> menjelang penyusunan dan penandatanganan PKS resmi, dengan ketentuan sebagai berikut:
+            </p>
+
+            <!-- PASAL 1 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 1 - Maksud dan Tujuan</div>
+              <p class="text-slate-700 mt-0.5">
+                Program ini bertujuan untuk meningkatkan penjualan produk asuransi melalui transaksi Merchant ${
+                  isNonApi
+                    ? 'menggunakan mesin EDC APOS BCA dalam menu APOSURE'
+                    : 'melalui integrasi layanan/sistem API'
+                }, dengan pemberian komisi/reward dan bagi hasil sesuai target yang disepakati.
+              </p>
+            </div>
+
+            <!-- PASAL 2 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 2 - Paket yang Dipilih</div>
+              <p class="text-slate-700 mt-0.5 mb-1.5">
+                Paket yang dipilih oleh Pihak Kedua adalah <span class="font-bold text-blue-950">${metrics.label}</span> dengan rincian skema ${
+                  isNonApi ? 'Jalur Non-API (3 Paket)' : 'Jalur API (2 Paket — dibedakan pada target & reward awal, dengan komisi yang sama)'
+                } sebagai berikut:
               </p>
 
               <div class="overflow-x-auto rounded-xl border border-slate-200">
-                <table class="w-full text-left border-collapse text-[11px]">
+                <table class="w-full text-left border-collapse text-[10px]">
                   <thead>
                     <tr class="bg-blue-950 text-white">
-                      <th class="py-2 px-2.5 font-bold">Paket / Skema</th>
-                      <th class="py-2 px-2.5 font-bold text-right">Estimasi Premi/Bln</th>
-                      <th class="py-2 px-2.5 font-bold text-right">Proyeksi/Thn</th>
-                      <th class="py-2 px-2.5 font-bold text-right">Reward Awal</th>
+                      <th class="py-1.5 px-2 font-bold">Paket</th>
+                      ${isNonApi ? '<th class="py-1.5 px-2 font-bold">Target Harian</th><th class="py-1.5 px-2 font-bold text-right">Premi / Hari</th>' : '<th class="py-1.5 px-2 font-bold">Target Komitmen</th>'}
+                      <th class="py-1.5 px-2 font-bold text-right">Premi / Bln (30h)</th>
+                      <th class="py-1.5 px-2 font-bold text-right">Premi / Tahun</th>
+                      <th class="py-1.5 px-2 font-bold text-center">Komisi</th>
+                      <th class="py-1.5 px-2 font-bold text-right">Reward Awal</th>
+                      <th class="py-1.5 px-2 font-bold text-center">Tambahan</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-200">
-                    ${packageRows
-                      .map((row) => {
-                        const active = row.code === f.selectedPackage;
+                    ${packages
+                      .map((pkg) => {
+                        const active = pkg.code === f.selectedPackage;
                         return `
-                          <tr class="${active ? 'bg-blue-50/90 font-semibold' : 'bg-white'}">
-                            <td class="py-2 px-2.5 text-slate-900">
-                              ${active ? '<span class="inline-block w-2 h-2 rounded-full bg-blue-800 mr-1.5"></span>' : ''}${row.desc}
+                          <tr class="${active ? 'bg-blue-50/95 font-semibold' : 'bg-white'}">
+                            <td class="py-1.5 px-2 text-slate-900 whitespace-nowrap">
+                              ${active ? '<span class="inline-block w-2 h-2 rounded-full bg-blue-900 mr-1"></span>' : ''}${pkg.name}
                             </td>
-                            <td class="py-2 px-2.5 text-right">${formatRupiah(row.monthly)}</td>
-                            <td class="py-2 px-2.5 text-right">${formatRupiah(row.annual)}</td>
-                            <td class="py-2 px-2.5 text-right text-emerald-800">${formatRupiah(row.reward)}</td>
+                            ${
+                              isNonApi
+                                ? `<td class="py-1.5 px-2 text-slate-700">${pkg.targetLabel}</td>
+                                   <td class="py-1.5 px-2 text-right whitespace-nowrap">${formatRupiah(pkg.dailyPremi)}</td>`
+                                : `<td class="py-1.5 px-2 text-slate-700">${pkg.targetLabel}</td>`
+                            }
+                            <td class="py-1.5 px-2 text-right whitespace-nowrap">${formatRupiah(pkg.monthlyPremi)}</td>
+                            <td class="py-1.5 px-2 text-right whitespace-nowrap">${formatRupiah(pkg.annualPremi)}</td>
+                            <td class="py-1.5 px-2 text-center whitespace-nowrap font-bold text-blue-950">${pkg.commissionPct}%</td>
+                            <td class="py-1.5 px-2 text-right whitespace-nowrap font-bold text-emerald-800">${formatRupiah(pkg.rewardAwal)}</td>
+                            <td class="py-1.5 px-2 text-center whitespace-nowrap">${pkg.extraRewardPct}%</td>
                           </tr>
                         `;
                       })
@@ -1098,46 +1249,89 @@
                   </tbody>
                 </table>
               </div>
+              <div class="text-[9.5px] italic text-slate-600 mt-1">
+                Note: Besaran Reward Awal dicairkan dalam bentuk Gadget sesuai ketentuan program.
+              </div>
             </div>
 
-            <!-- 5. KETENTUAN PRA-PKS -->
-            <div class="pt-1 avoid-break">
-              <div class="text-xs font-extrabold text-slate-900 mb-1">Ketentuan Umum Pra-PKS:</div>
-              <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-600">
-                <li>Dokumen ini merupakan kesepakatan komitmen awal (<em>pra-PKS</em>) dan menjadi acuan penyusunan draf Perjanjian Kerja Sama (PKS).</li>
-                <li>Realisasi program, skema komisi/reward, serta ketentuan teknis operasional tunduk pada ketentuan internal BCAinsurance dan regulasi yang berlaku.</li>
-                <li>Surat komitmen ini berlaku sejak tanggal ditandatangani oleh kedua belah pihak.</li>
-              </ol>
+            <!-- PASAL 3 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 3 - Komitmen Merchant</div>
+              <p class="text-slate-700 mt-0.5">
+                Merchant berkomitmen untuk mencapai target premi sesuai Paket yang dipilih selama 1 (satu) tahun sejak penandatanganan. ${
+                  isNonApi
+                    ? 'Seluruh transaksi dalam program ini wajib menggunakan mesin EDC APOS BCA dalam menu APOSURE.'
+                    : 'Seluruh transaksi dalam program ini diproses melalui integrasi sistem/API yang disepakati bersama BCAinsurance.'
+                } Merchant wajib menawarkan produk asuransi kepada setiap customer yang melakukan pembelian sesuai kriteria yang ditentukan BCAinsurance serta menyediakan laporan transaksi secara berkala kepada BCAinsurance.
+              </p>
             </div>
 
-            <!-- 6. BLOK TANDA TANGAN DUA PIHAK -->
-            <div class="grid grid-cols-2 gap-6 pt-5 avoid-break">
-              <div class="text-center">
-                <div class="text-[11px] font-bold text-slate-700">Pihak Pertama,</div>
-                <div class="text-[11px] font-extrabold text-blue-950 mb-2">BCAinsurance</div>
-                <div class="h-20 flex items-center justify-center border-b border-slate-400 mx-4">
-                  ${
-                    f.bcainsSignature
-                      ? `<img src="${f.bcainsSignature}" alt="TTD Officer" class="max-h-16 w-auto object-contain" />`
-                      : `<span class="text-[10px] italic text-slate-400">(Tanda Tangan Officer)</span>`
-                  }
-                </div>
-                <div class="mt-1.5 text-xs font-bold text-slate-900">${f.bcainsRep || '( .................................... )'}</div>
-                <div class="text-[10px] text-slate-500">${f.bcainsRole || 'Officer BCAinsurance'}</div>
+            <!-- PASAL 4 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 4 - Hak dan Kewajiban BCAinsurance</div>
+              <p class="text-slate-700 mt-0.5">
+                BCAinsurance akan memberikan pelatihan dan materi promosi kepada Merchant. BCAinsurance akan memberikan komisi sebesar <span class="font-bold text-slate-900">25%</span> dari premi setiap transaksi yang berhasil, dibayarkan sesuai mekanisme yang berlaku. BCAinsurance akan memberikan Reward Awal setelah Merchant melakukan penandatanganan PKS dan memenuhi ketentuan awal, serta memberikan Reward Pencapaian Target kepada Merchant yang mencapai target premi sesuai Paket yang dipilih.
+              </p>
+            </div>
+
+            <!-- PASAL 5 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 5 - Reward dan Cuan Tambahan</div>
+              <p class="text-slate-700 mt-0.5">
+                Reward Awal diberikan 1 (satu) kali di awal kerja sama setelah PKS ditandatangani dan ketentuan awal terpenuhi (dalam bentuk Gadget sesuai Pasal 2). Reward/Cuan Tambahan sebesar <span class="font-bold text-slate-900">5%</span> diberikan atas pencapaian target program sesuai ketentuan yang berlaku dan dicairkan setelah proses verifikasi serta rekonsiliasi data transaksi oleh BCAinsurance.
+              </p>
+            </div>
+
+            <!-- PASAL 6 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 6 - Jangka Waktu &amp; Kedudukan Pra-PKS</div>
+              <p class="text-slate-700 mt-0.5">
+                Komitmen awal (<em>pra-PKS</em>) ini berlaku selama 12 (dua belas) bulan sejak tanggal ditandatangani atau sampai dengan ditandatanganinya Perjanjian Kerja Sama (PKS) resmi yang menggantikan dan mengatur secara penuh hak, kewajiban, serta pelaksanaan operasional program, dan dapat diperpanjang atas kesepakatan kedua belah pihak.
+              </p>
+            </div>
+
+            <!-- PASAL 7 -->
+            <div class="doc-pasal-gap avoid-break">
+              <div class="font-extrabold text-blue-950 text-[11px]">Pasal 7 - Penutup</div>
+              <p class="text-slate-700 mt-0.5">
+                Surat Kesepakatan Komitmen Target (<em>pra-PKS</em>) ini disusun sebagai landasan awal menuju PKS resmi dan dibuat dalam 2 (dua) rangkap bermaterai cukup, masing-masing mempunyai kekuatan hukum yang sama.
+              </p>
+            </div>
+
+            <!-- TANGGAL & TANDA TANGAN DUA PIHAK -->
+            <div class="doc-section-gap pt-2 avoid-break">
+              <div class="text-center text-[11px] font-semibold text-slate-800 mb-1.5">
+                Jakarta, ${formatIndonesianDate(f.docDate)}
               </div>
 
-              <div class="text-center">
-                <div class="text-[11px] font-bold text-slate-700">Pihak Kedua,</div>
-                <div class="text-[11px] font-extrabold text-slate-900 mb-2">${f.companyName || f.merchantName || 'Partner / Merchant'}</div>
-                <div class="h-20 flex items-center justify-center border-b border-slate-400 mx-4">
-                  ${
-                    f.partnerSignature
-                      ? `<img src="${f.partnerSignature}" alt="TTD Partner" class="max-h-16 w-auto object-contain" />`
-                      : `<span class="text-[10px] italic text-slate-400">(Tanda Tangan Partner)</span>`
-                  }
+              <div class="grid grid-cols-2 gap-6">
+                <div class="text-center">
+                  <div class="text-[11px] font-bold text-slate-700">Pihak Pertama,</div>
+                  <div class="text-[11px] font-extrabold text-blue-950 mb-1">PT. Asuransi Umum BCA</div>
+                  <div class="sig-box h-16 flex items-center justify-center border-b border-slate-400 mx-4">
+                    ${
+                      f.bcainsSignature
+                        ? `<img src="${f.bcainsSignature}" alt="TTD Officer" class="max-h-14 w-auto object-contain" />`
+                        : `<span class="text-[10px] italic text-slate-400">(Tanda Tangan Officer)</span>`
+                    }
+                  </div>
+                  <div class="mt-1 text-[11px] font-bold text-slate-900">${f.bcainsRep || '( .................................... )'}</div>
+                  <div class="text-[10px] text-slate-500">${f.bcainsRole || 'Officer BCAinsurance'}</div>
                 </div>
-                <div class="mt-1.5 text-xs font-bold text-slate-900">${f.repName || '( .................................... )'}</div>
-                <div class="text-[10px] text-slate-500">${f.repRole || 'Perwakilan Merchant'}</div>
+
+                <div class="text-center">
+                  <div class="text-[11px] font-bold text-slate-700">Pihak Kedua,</div>
+                  <div class="text-[11px] font-extrabold text-slate-900 mb-1">${f.companyName || f.merchantName || 'Partner / Merchant'}</div>
+                  <div class="sig-box h-16 flex items-center justify-center border-b border-slate-400 mx-4">
+                    ${
+                      f.partnerSignature
+                        ? `<img src="${f.partnerSignature}" alt="TTD Partner" class="max-h-14 w-auto object-contain" />`
+                        : `<span class="text-[10px] italic text-slate-400">(Tanda Tangan Partner)</span>`
+                    }
+                  </div>
+                  <div class="mt-1 text-[11px] font-bold text-slate-900">${partnerSignName}</div>
+                  <div class="text-[10px] text-slate-500">${f.repRole || 'Perwakilan Merchant'}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -1206,13 +1400,13 @@
                   ${
                     isNonApi
                       ? `
-                        <option value="PAKET A" ${f.selectedPackage === 'PAKET A' ? 'selected' : ''}>Paket A (4 Trx/Hari)</option>
-                        <option value="PAKET B" ${f.selectedPackage === 'PAKET B' ? 'selected' : ''}>Paket B (6 Trx/Hari)</option>
-                        <option value="PAKET C" ${f.selectedPackage === 'PAKET C' ? 'selected' : ''}>Paket C (10 Trx/Hari)</option>
+                        <option value="PAKET A" ${f.selectedPackage === 'PAKET A' ? 'selected' : ''}>PAKET A — Target 4 Trx/hari (Premi Rp200rb/hr • Reward Awal Rp5jt)</option>
+                        <option value="PAKET B" ${f.selectedPackage === 'PAKET B' ? 'selected' : ''}>PAKET B — Target 6 Trx/hari (Premi Rp300rb/hr • Reward Awal Rp8jt)</option>
+                        <option value="PAKET C" ${f.selectedPackage === 'PAKET C' ? 'selected' : ''}>PAKET C — Target 10 Trx/hari (Premi Rp500rb/hr • Reward Awal Rp15jt)</option>
                       `
                       : `
-                        <option value="API_5JT" ${f.selectedPackage === 'API_5JT' ? 'selected' : ''}>Komitmen Awal Rp5 Juta (Target Rp50 Jt/Bln)</option>
-                        <option value="API_10JT" ${f.selectedPackage === 'API_10JT' ? 'selected' : ''}>Komitmen Awal Rp10 Juta (Target Rp100 Jt/Bln)</option>
+                        <option value="API_PAKET_1" ${f.selectedPackage === 'API_PAKET_1' ? 'selected' : ''}>PAKET API 1 — Target Rp50jt/bln (Reward Awal Rp5jt)</option>
+                        <option value="API_PAKET_2" ${f.selectedPackage === 'API_PAKET_2' ? 'selected' : ''}>PAKET API 2 — Target Rp100jt/bln (Reward Awal Rp10jt)</option>
                       `
                   }
                 </select>
@@ -1275,10 +1469,10 @@
                   class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700" />
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input type="text" placeholder="Kontak (No. HP / Email)" value="${f.contact}"
+                <input type="text" placeholder="No. HP / Email" value="${f.contact}"
                   oninput="syncFormField('contact', this.value)"
                   class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700" />
-                <input type="text" placeholder="Alias / Kode Merchant" value="${f.alias}"
+                <input type="text" placeholder="Sebutan / Alias Pihak Kedua" value="${f.alias}"
                   oninput="syncFormField('alias', this.value)"
                   class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700" />
               </div>
